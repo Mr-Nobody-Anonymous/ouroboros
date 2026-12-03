@@ -1,5 +1,34 @@
 # Verification and what the results do not prove
 
+## Latest repository follow-up (2026-11-19)
+
+This checkpoint covers the G6 provenance/seed safeguards, the prospective G3 held-out-transfer
+criterion, updated branch/status documentation, and one genuine pretrained G5 editor attempt.
+It is distinct from the historical verification tables below.
+
+| Check | Observed result |
+| --- | --- |
+| Full offline suite, `.venv/bin/python -m pytest -q` | **498 passed, 0 skipped**, five expected PEFT `Conv1D` warnings, 128.96 s |
+| Focused G6/G3/evolution/campaign tests | **29 passed** in 0.95 s |
+| Ruff lint / format | Clean; **129 Python files** formatted |
+| Documentation references | Checker OK; **43 owned Markdown files / 52 research references** |
+| Compile, G6 workflow YAML, G5 evidence JSON, whitespace | Passed (`compileall`, YAML/JSON parsing, `git diff --check`) |
+
+The G6 workflow was **not run** and the frozen G6 campaign was **not rerun**. Its new tests
+exercise source workflow/job/branch/attempt metadata, the actual episode-manifest seed range,
+consumed/reused blocks, mismatched receipts and role-file hashes. The prospective G3 transfer
+criterion is opt-in, written into newly generated `staged` configs, enforced at independent gates
+and fixed follow-up checks, and deliberately not retro-applied to `g3-staged-01`.
+
+The real CPU-only G5 attempt used fresh staged data and the pinned local SmolLM2-135M smoke model
+under `schema_staged`, seeds 17 and 42. Each seed produced **four invalid JSON replies, zero valid
+commands and zero edits**; no candidate entered development/reserved promotion gates. Baseline-only
+final evaluation scored 0.0, and the fixed follow-up was labelled `baseline_no_edit`. Both runs
+reported base restoration and unchanged source model files. A read-only artifact reviewer checked
+hash-bound report/journal/event/numerical ledgers without rerunning the model. This is a genuine
+negative attempt, **not G5 completion or autonomous-improvement evidence**; see the [attempt
+receipt](evidence/g5-model-authored-attempt.json) and [related-systems research map](RELATED_SELF_IMPROVEMENT_SYSTEMS.md).
+
 ## Commands
 
 ```bash
@@ -247,7 +276,7 @@ The extracted sdist, without Git/upstream trees or Torch/MCP/Math-Verify/decoder
 
 Each remote interface comparison used **8 turns / 240 seconds per condition** (local: 16 / 600) and verified identical initial prompts within the pair. Both remotely observed **0 valid unconstrained commands in four replies versus 3 valid schema inventory calls in three**, then `stalled`; zero model-authored edits, practice comparison actions, accepted patches or gains. Restoration/source checks passed, practice baseline 1/18, cuts 2/18. The separate historical-style scripted integration still changed 1,152 entries / two tensors and rejected a 0→0 plateau. No host-script fallback or relaxed gate made the actual model appear successful.
 
-Each run uploaded a **29,308-byte** JSON-only `pretrained-self-edit-evidence` artifact, verified by API inventory/digest metadata. **The redirected ZIP payload was not downloaded or locally verified.** On an unrestricted machine: `gh run download 44702138081 --name pretrained-self-edit-evidence`. Two superseded `6d586fe` runs were cancelled after a post-push audit caught the structured dependency declaration left unstaged; the next commit included the declaration already used by local builds. Cancelled runs are recorded, not counted as passes. PR #1 remains open/unmerged; this is not a release.
+Each run uploaded a **29,308-byte** JSON-only `pretrained-self-edit-evidence` artifact, verified by API inventory/digest metadata. **The redirected ZIP payload was not downloaded or locally verified.** On an unrestricted machine: `gh run download 44702138081 --name pretrained-self-edit-evidence`. Two superseded `6d586fe` runs were cancelled after a post-push audit caught the structured dependency declaration left unstaged; the next commit included the declaration already used by local builds. Cancelled runs are recorded, not counted as passes. PR #1 later merged into `main` at `ab451324d96780809d83de7f9d5fde25d4c69ab3`; the historical checks are not a new release verification.
 
 ## Initial 0.5 research delivery (historical snapshot)
 
@@ -295,7 +324,7 @@ Implementation commit **`9a3745eb698d9198b774c9c20cae4716793dbea5`** passed **al
 
 [GitHub API-verified evidence](evidence/research-smoke-github.json) records both run/job conclusions and their measured research notices: each actual editor produced **0 valid / 2 invalid actions**; each separate scripted integration completed **16 actions / 10 forwards**, changed **1,152 entries / two tensors**, scored **0→0/rejected** and confirmed full restoration/source integrity. Remote control norm rounding discrepancy was **4.6595295734683324e-08** (not asserted bit-identical to this CPU's result). The same complete editor hash was observed.
 
-Both jobs uploaded `pretrained-self-edit-evidence` JSON-only artifacts (API inventories: **15,052** and **15,054 bytes**). Measurements were retrieved/verified through the **run/jobs/check-annotations APIs**, not by downloading the artifact ZIP; no claim of locally verifying its redirected payload. Retrieve it on an unrestricted machine with `gh run download RUN_ID --name pretrained-self-edit-evidence`. Current code lives on [open PR #1](https://github.com/Mr-Nobody-Anonymous/ouroboros/pull/1); no merge or 0.5 release is implied.
+Both jobs uploaded `pretrained-self-edit-evidence` JSON-only artifacts (API inventories: **15,052** and **15,054 bytes**). Measurements were retrieved/verified through the **run/jobs/check-annotations APIs**, not by downloading the artifact ZIP; no claim of locally verifying its redirected payload. Retrieve it on an unrestricted machine with `gh run download RUN_ID --name pretrained-self-edit-evidence`. PR #1 later merged into `main` at `ab451324d96780809d83de7f9d5fde25d4c69ab3`; no 0.5 release is implied by these historical checks.
 
 ## Historical local verification performed for 0.4 development
 
@@ -346,7 +375,7 @@ An extracted 0.4 sdist with no Git/upstream trees passed **203 tests**, with **2
 
 The updated workflow separates core Python 3.10/3.11/3.12, offline CPU/random-LM, no-Torch MCP protocol, and an explicit pinned pretrained-model smoke. The pretrained job requires real nonzero same-model trials, full restoration/source checks and final-test control flow; a plateau/rejection is a legitimate test outcome. Only JSON evidence is uploaded, never pretrained weights.
 
-The actual implementation commit **`2cade5452f36fc742f7815bf42e26e956888f679`** passed **all six jobs on both** [branch run 44679460633](https://github.com/Mr-Nobody-Anonymous/ouroboros/actions/runs/44679460633) and [PR run 44679466730](https://github.com/Mr-Nobody-Anonymous/ouroboros/actions/runs/44679466730). This includes the real pinned pretrained script, not just random fixtures. Historical 0.3 CI is not reused as evidence for these features. The follow-up CI configuration uses native Node 24 actions (checkout v5 / setup-python v6 / upload-artifact v6) instead of relying on forced migration of Node 20 actions. Check [PR #1](https://github.com/Mr-Nobody-Anonymous/ouroboros/pull/1) for the latest head's runs.
+The actual implementation commit **`2cade5452f36fc742f7815bf42e26e956888f679`** passed **all six jobs on both** [branch run 44679460633](https://github.com/Mr-Nobody-Anonymous/ouroboros/actions/runs/44679460633) and [PR run 44679466730](https://github.com/Mr-Nobody-Anonymous/ouroboros/actions/runs/44679466730). This includes the real pinned pretrained script, not just random fixtures. Historical 0.3 CI is not reused as evidence for these features. The follow-up CI configuration uses native Node 24 actions (checkout v5 / setup-python v6 / upload-artifact v6) instead of relying on forced migration of Node 20 actions. These are historical checks; PR #1 was later merged into `main` at `ab451324d96780809d83de7f9d5fde25d4c69ab3`.
 
 GitHub's artifact API confirmed the initial branch run's `pretrained-self-edit-evidence` ZIP (**5,962 bytes**, artifact `14603727833`, reported SHA-256 `06d7f7ce2b7fe384e551069ee7822a8668b2519ba3631c9492cacf5371194d7c`). An independent download in this sandbox failed at GitHub's redirected Azure host (EOF); **its payload was not locally verified** and no GitHub report is copied into this repository as if downloaded. The workflow also emits a compact measured JSON notice/job summary, readable through GitHub's check-annotations API without that artifact host. Only validated counts/scores/decisions/restoration hashes are included—no predictions, private paths or environment secrets. This reporting path has a dedicated no-network regression test. Normal GitHub users can also retrieve the full JSON artifact with `gh run download RUN_ID --name pretrained-self-edit-evidence`.
 

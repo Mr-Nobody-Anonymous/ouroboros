@@ -10,14 +10,14 @@ Ouroboros is a local research toolkit for bounded model adaptation. Run a small 
 
 **Not magic self-improvement:** generated Python is never executed, the tiny pretrained model has **not** discovered a beneficial research edit, and a completed run can correctly accept **nothing**. LoRA training, replay and reversible patches remain separate, usable paths.
 
-[Closed-loop discovery](docs/DISCOVERY_EXPERIMENTS.md) · [Research Lab](docs/RESEARCH_LAB.md) · [Paper gaps](docs/PAPER_PARITY.md) · [Small-LLM guide](docs/SELF_EDITING.md) · [MCP](docs/MCP.md) · [Test evidence](docs/TESTING.md) · [Research](papers/PAPERS_INDEX.md)
+[Closed-loop discovery](docs/DISCOVERY_EXPERIMENTS.md) · [Bounded self-evolution campaigns](docs/SELF_EVOLUTION.md) · [Research Lab](docs/RESEARCH_LAB.md) · [Related self-improvement systems](docs/RELATED_SELF_IMPROVEMENT_SYSTEMS.md) · [Paper gaps](docs/PAPER_PARITY.md) · [Small-LLM guide](docs/SELF_EDITING.md) · [MCP](docs/MCP.md) · [Test evidence](docs/TESTING.md) · [Research](papers/PAPERS_INDEX.md)
 
 ## Run a small LLM
 
 Python **3.10–3.12**, Git, a few GB of free RAM, and space for ML dependencies are recommended for the tested CPU setup. The installer creates a local virtual environment; it does not change system Python or download a model.
 
 ```bash
-git clone --single-branch --branch arena/4dd3ddb6-ouroboros https://github.com/Mr-Nobody-Anonymous/ouroboros.git
+git clone --single-branch --branch main https://github.com/Mr-Nobody-Anonymous/ouroboros.git
 cd ouroboros
 python scripts/install.py --profile llm
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
@@ -32,7 +32,7 @@ ouroboros self-edit --config ouroboros-lab/self_edit.json
 
 This uses **SmolLM2-135M-Instruct**, dequantized from a Q4_1 distribution—not the original full-precision checkpoint. The source commit, GGUF checksum, conversion and output hashes are recorded. Model weights/caches stay out of Git. Review the Apache-2.0 model license before reuse. See [installation, original Hub weights, and troubleshooting](docs/SELF_EDITING.md).
 
-The current **0.5 development code lives on the linked branch / [PR #1](https://github.com/Mr-Nobody-Anonymous/ouroboros/pull/1)**, not the historical default branch or the existing v0.3 release. Install this source rather than an unrelated similarly named PyPI package.
+The **0.5 source is merged into `main`**; this is a repository checkout, not the existing v0.3 release. Install this source rather than an unrelated similarly named PyPI package.
 
 ### What happens during a run?
 
@@ -111,7 +111,24 @@ ouroboros research history --database ouroboros-research/experiments.sqlite3
 
 Baselines are never overwritten, hidden prompts are consumed before inference and cannot be reopened, every artifact is write-once and hash-bound, and an append-only SQLite chain is the authoritative record. Model narratives are stored as **unverified claims**. There is no mid-step resume: an interrupted run needs a new plan and fresh confirmation.
 
-**Measured status:** the complete gated loop has run on a **randomly initialised ~1M-parameter GPT-2 fixture** (plumbing, not capability) and, after fixing the worker contract bug, on a **real pretrained 134.5M SmolLM2-135M-Instruct** over an owned 380-prompt, 5-domain, 8-role dataset. That clean rerun is an honest negative for promotion: practice accuracy rose 0.000 → 0.300 at both seeds and pooled validation 0.000 → 0.267 with 16 wrong→right and 0 right→wrong, but the exact sign-flip p-value 0.00195 did not clear the predeclared family-corrected α = 0.05/44 = 0.00114, so the gate **rejected** the candidate and nothing was promoted. A later run with larger hidden roles did clear validation (0.000 → 0.192, p = 2e-5) and was then rejected at the reserved gate, where the pooled effect stayed significant (p = 0.00049) but the per-seed tests did not (0.0078 and 0.0020). The baseline sits at the floor, so this measures task/answer-format acquisition, not reasoning. The follow-up/retention path has been exercised separately and is labelled non-evidence. The predeclared selection-policy comparison has now been replayed on **20 real episodes**: primary and baseline policies tied in 20 of 20, so the honest verdict is `not_established`, with the reason diagnosed (both candidate families beat the baseline every time, so the binary posterior could not separate them). The independent-proposer path abstained — the 135M model exhausted its token budget and degenerated inside a schema slot — and no host fallback was substituted. No pretrained capability gain, autonomous model discovery or improved future experiment selection is claimed. [Architecture, gates and results](docs/RESEARCH_FOUNDATION.md) · [DeepSeek applicability](papers/DEEPSEEK_APPLICABILITY.md)
+**Measured status:** the complete gated loop has run on a **randomly initialised ~1M-parameter GPT-2 fixture** (plumbing, not capability) and, after fixing the worker contract bug, on a **real pretrained 134.5M SmolLM2-135M-Instruct** over an owned 380-prompt, 5-domain, 8-role dataset. That clean rerun is an honest negative for promotion: practice accuracy rose 0.000 → 0.300 at both seeds and pooled validation 0.000 → 0.267 with 16 wrong→right and 0 right→wrong, but the exact sign-flip p-value 0.00195 did not clear the predeclared family-corrected α = 0.05/44 = 0.00114, so the gate **rejected** the candidate and nothing was promoted. A later run with larger hidden roles did clear validation (0.000 → 0.192, p = 2e-5) and was then rejected at the reserved gate, where the pooled effect stayed significant (p = 0.00049) but the per-seed tests did not (0.0078 and 0.0020). The baseline sits at the floor, so this measures task/answer-format acquisition, not reasoning. The follow-up/retention path has been exercised separately and is labelled non-evidence. The original binary selection replay tied in 20/20 episodes (p = 1.0) and remains frozen. A separate **fresh 20-episode magnitude_v2 offline replay** reported primary-minus-null mean +0.0500, median 0.0000, 8 better / 0 worse / 12 ties, p = 0.00390625; the positive-median condition failed, so its decision is also `not_established`. The earlier report used dispatch seed metadata without manifest cross-check; the G6 report workflow now derives seeds from episode manifests and validates source-run identity. This is not a campaign rerun or capability result. The independent-proposer path abstained — the 135M model exhausted its token budget and degenerated inside a schema slot — and no host fallback was substituted. No pretrained capability gain, autonomous model discovery or improved future experiment selection is claimed. [Architecture, gates and results](docs/RESEARCH_FOUNDATION.md) · [DeepSeek applicability](papers/DEEPSEEK_APPLICABILITY.md)
+
+### Bounded self-evolution coordinator
+
+A new finite `ouroboros evolve` command composes measured self-evaluation, bounded training/adapter-recipe search, shared SQLite experience and independent gates across fresh configs. It freezes local model/data/code bindings before inference and consumes each plan once. Generated Python is never executed; weights are not automatically carried between cycles; this is **not** a completed autonomous self-evolution result.
+
+```bash
+ouroboros evolve plan --config studies/cycle-1/foundation.json \
+  --config studies/cycle-2/foundation.json --max-cycles 2 \
+  --directory outputs/evolution-study-001
+ouroboros evolve check --plan outputs/evolution-study-001/evolution_plan.json
+ouroboros evolve run --plan outputs/evolution-study-001/evolution_plan.json
+```
+
+Prepare distinct hidden-role datasets, a shared ledger, and the same pinned base for every cycle;
+see the [campaign guide and explicit limitations](docs/SELF_EVOLUTION.md). The actual pretrained G5
+attempt still produced zero valid commands/edits, so lab numerical edits are not yet connected to
+these foundation gates.
 
 ## Use it from an agent: MCP
 
@@ -157,6 +174,7 @@ ouroboros run --config examples/local_sft.json
 | Research Lab | Frozen editor, model-generated closed-language programs, multi-tensor tools/controls, sealed checks, independent sessions and final test; optional schema-constrained commands and graded practice diagnostics |
 | Discovery profile | Prospective hypotheses, actual iterative feedback, opt-in gradients, full attempted-edit ledger/replay, matched host/random controls, five-role broader data, final/retention probes; no guaranteed useful edit or learned meta-improvement |
 | Research foundation | Separate researcher/executor/evaluator, versioned typed proposals, immutable plans, real LoRA/full SFT/distillation, per-seed clustered gates, robustness and four-cell retention, write-once artifacts, append-only SQLite memory, bounded watchdogs; complete loop only proven on a random fixture |
+| Evolution coordinator | One-time finite campaign plans bind fresh cycle data/configs, one local target base, shared SQLite history and independent gates; no generated-code execution, automatic weight carry-forward, or claim of learned future improvement |
 | Local SFT | Completion-masked Transformers/PEFT LoRA, replay anchors, original/latest retention and adapter rollback; GPU QLoRA untested |
 | Weight tools | Bounded inspection, one-matrix trials plus atomic research programs and exact target-/full-state-bound sparse bundles |
 | Agent access | JSON CLI, packaged `init`, dependency doctor, read-only-default stdio MCP, explicitly allowlisted execution |

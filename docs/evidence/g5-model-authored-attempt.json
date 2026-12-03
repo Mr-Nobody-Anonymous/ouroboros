@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "kind": "ouroboros-reviewed-g5-model-authored-attempt",
+  "study_status": "completed_attempt_no_edit",
+  "scope": "A real pretrained-model editor attempt on fresh, disjoint generated data. No valid action or numerical edit was produced, so no candidate entered development/reserved promotion gates. This does not complete G5 or demonstrate capability.",
+  "repository": {
+    "base_commit": "ab451324d96780809d83de7f9d5fde25d4c69ab3",
+    "working_branch": "arena/57d9eb74-ouroboros",
+    "python_source_bindings_in_plan": 77,
+    "plan_sha256": "671c29cac68780ae731a0085d32624c9ec2279dce8d54654735f24dc95723585"
+  },
+  "model": {
+    "name": "SmolLM2-135M-Instruct, Q4_1-derived float32 conversion",
+    "source_repository": "https://github.com/simonw/llm-smollm2.git",
+    "source_revision": "afed0963b3a8bcca17c83f451a161eb2edbc59fe",
+    "source_gguf_bytes": 98362432,
+    "source_gguf_sha256": "b179c9523d0e6a0f98a330c7562b682750a6f8c8c15e5bc70ea373728110db53",
+    "converted_model_bytes": 541619068,
+    "converted_model_sha256": "a672150fb4f99d7c8f4168cecdd464069c0ef3a37d8113f22ddb9d48031d03cd",
+    "conversion_receipt_sha256": "2d103ec08b6a83e87c6001d44159b7686b77ad99225517e9d4b59643f578edef",
+    "runtime_state_sha256": "6af734f2a618851e913950745c62fca65a4664cf6a9474b1b03577b1cc5329c8",
+    "runtime": {
+      "torch": "2.5.1+cu124",
+      "transformers": "4.57.6",
+      "peft": "0.18.1",
+      "accelerate": "1.15.0",
+      "safetensors": "0.8.0",
+      "lm_format_enforcer": "0.11.3",
+      "gguf": "0.19.0",
+      "cuda_available": false,
+      "device": "CPU"
+    },
+    "license": "Apache-2.0; see model conversion receipt"
+  },
+  "fresh_data": {
+    "generator": "ouroboros.research.dataset/build",
+    "profile": "staged",
+    "seed": 20261119,
+    "domains": ["carry_add", "carry_add_carry"],
+    "role_counts": {
+      "practice": 40,
+      "development": 80,
+      "reserved": 80,
+      "final": 80,
+      "retention": 40
+    },
+    "source_research_dataset_sha256": "4801d87cb256b0cfff7a58e25c14fd8318c35e9e233168003142e0b8e5d8b319",
+    "source_manifest_sha256": "3ebae9dff85b7d341dabbdf739a015346c5a3df21dce6c235332c8c611b310b5",
+    "discovery_dataset_sha256": "240cc275d1dc7768075cbb8416524cf8c8beb4d1b055b20e316ac3bf8688d4ca",
+    "discovery_manifest_sha256": "6dd43d09b0e8e79e0ff57ebaa618f94755513b9325c0a713d4f6c783a1be5c98",
+    "role_file_sha256": {
+      "development.json": "77a5c85bd1c95220a082661b0c7923d4fcce9bfaa742a465e29e56e4d91fef24",
+      "final.json": "230b49f37e15965263fe5022492d4566d05fe106e14e66853c9fb48b0742a884",
+      "practice.json": "bede602177f128beb67bcb725f1c06435a5a7f72b515591639bf2287fb6921f6",
+      "reserved.json": "b85370e6826de35c74497ad306c4fe34c05899b0628061c13416209f9f3be9f9",
+      "retention.json": "3b157191cf99dfa665bd633eadfd8f338f083776a875611b5b8533230e09bcfc"
+    },
+    "non_claims": [
+      "generated template data, not an external benchmark",
+      "not decontaminated against model pretraining",
+      "not evidence of reasoning or broad generalization"
+    ]
+  },
+  "protocol": {
+    "condition": "schema_staged",
+    "model_authored_actions": true,
+    "seeds": [17, 42],
+    "per_seed_editor_generations": 4,
+    "per_seed_valid_commands": 0,
+    "per_seed_invalid_commands": 4,
+    "per_seed_numerical_edit_attempts": 0,
+    "per_seed_nonempty_edits": 0,
+    "per_seed_status": "budget_exhausted",
+    "development_and_reserved_gates": "not opened: no valid candidate was submitted",
+    "final_test": {
+      "status": "completed on baseline only",
+      "baseline_accuracy_each_seed": 0.0,
+      "candidate_accuracy_each_seed": 0.0,
+      "accuracy_delta_each_seed": 0.0
+    },
+    "retention": "completed fixed host probe labelled baseline_no_edit; not evidence of edit retention",
+    "host_scripted_fallback_used": false
+  },
+  "integrity_review": {
+    "base_restored_each_seed": true,
+    "source_model_files_unchanged_each_seed": true,
+    "starting_model_state_matched": true,
+    "completed_arm_reports": 2,
+    "reports_journals_and_events_hash_verified": true,
+    "read_only_reviewer_reran_model_or_tensor_replay": false,
+    "reviewed_summary_sha256": "49b486923595079d5ddf679029530e9cd069e5759f7c2cbdb5db97fc2897b3c1",
+    "numerical_audits_sha256": "53e7d2d3b973168c0c6a29d8ab7a98b7db6eb6375c8ec40efca93cccf7d90229",
+    "review_receipt_sha256": "cd5602ea5ff77ebecd0d33cbba2a10d8d200f8036ebc415a04082036c3b56693"
+  },
+  "per_seed_artifact_hashes": [
+    {
+      "seed": 17,
+      "report_sha256": "bcd8aadf3ee240b6dc4d4e5ec444a0efb16931fec2b2bd1809805cb4ccd5fba6",
+      "journal_sha256": "eb43f71dc04356f2dd6ec23f433200fdb4cec05be953b54033f3e3cfa56c2403"
+    },
+    {
+      "seed": 42,
+      "report_sha256": "bbf94005fde5011667f0de6fb04f86a41e2da58b4c193535472e5b5eeeb54b74",
+      "journal_sha256": "eb43f71dc04356f2dd6ec23f433200fdb4cec05be953b54033f3e3cfa56c2403"
+    }
+  ],
+  "local_artifacts": {
+    "study": "outputs/g5-model-authored-20261119",
+    "fresh_data": "outputs/g5-fresh-data-20261119",
+    "read_only_review": "outputs/g5-review-20261119",
+    "ignored_and_not_committed": true,
+    "raw_model_replies": "kept only in ignored local run artifacts; not copied into this summary"
+  },
+  "conclusion": "This was a genuine pretrained model-authored attempt on fresh data, but produced zero valid actions and zero edits. Consequently the independent candidate gates could not run; baseline-only final/retention checks and restoration/provenance were verified. G5 remains open: no edit was submitted to the research-foundation gate chain, and no capability or autonomous-improvement claim is made."
+}

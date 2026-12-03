@@ -405,6 +405,17 @@ def _run(config, data, checked, config_path):
             "strict_accuracy_and_significance_each_seed": True,
             "zero_domain_forgetting": True,
             "reserved_final_retention_once_per_prompt_in_database": True,
+            "held_out_transfer": {
+                "enabled": "held_out_transfer" in config,
+                "domains": data.split["held_out"] if "held_out_transfer" in config else [],
+                "minimum_delta": config.get("held_out_transfer", {}).get("minimum_delta", 0.0),
+                "rule": (
+                    "candidate score minus baseline score must be strictly greater than "
+                    "minimum_delta in every held-out domain at every replication and independent gate"
+                    if "held_out_transfer" in config
+                    else "disabled; legacy pooled-gain and zero-domain-forgetting gates apply"
+                ),
+            },
         },
         "controls": ["no_edit", "host_reference_sft", "matched_followup_base"],
         "followup_recipe": config["followup_recipe"],
@@ -734,12 +745,15 @@ def _run(config, data, checked, config_path):
                         )
                         for checkpoint in checkpoints
                     ]
+                    transfer = config.get("held_out_transfer")
                     measured_gate = gate(
                         before,
                         after,
                         alpha=budget.alpha,
                         seed=config["seed"],
                         require_improvement=role != "robustness",
+                        held_out_domains=data.split["held_out"] if transfer else (),
+                        minimum_held_out_delta=transfer["minimum_delta"] if transfer else 0.0,
                     )
                     report["gates"][role] = measured_gate
                     allowed = measured_gate["passed"]
@@ -781,6 +795,7 @@ def _run(config, data, checked, config_path):
                                     checkpoint=trained["training"]["checkpoint"],
                                 )
                             )
+                    transfer = config.get("held_out_transfer")
                     retention = retention_gate(
                         before,
                         after,
@@ -788,6 +803,8 @@ def _run(config, data, checked, config_path):
                         candidate_followups,
                         alpha=budget.alpha,
                         seed=config["seed"],
+                        held_out_domains=data.split["held_out"] if transfer else (),
+                        minimum_held_out_delta=transfer["minimum_delta"] if transfer else 0.0,
                     )
                     report["gates"]["retention"] = retention
                     allowed = retention["passed"]
@@ -880,21 +897,68 @@ def _run(config, data, checked, config_path):
     return {**report, "report_file": str(root / "research.json")}
 
 
-def run_campaign(paths, *, max_cycles):
+def _campaign_cycle_binding(path, config, data, checked):
+    path = regular(path)
+    role_files = {
+        role: file_sha256(regular(file_path)) for role, file_path in config["data"].items()
+    }
+    model_files = checked["auxiliary_model_files"]
+    return {
+        "config_path": str(path),
+        "config_sha256": file_sha256(path),
+        "data_sha256": data.fingerprint(),
+        "data_role_sha256": role_files,
+        "model_files": model_files,
+        "target_model_path": config["model"]["model_name_or_path"],
+        "target_model_files": model_files[config["model"]["model_name_or_path"]],
+        "target_model_config_sha256": identity(config["model"]),
+        "researcher_kind": config["researcher"]["kind"],
+        "researcher_model_path": config["researcher"].get("model_path"),
+        "researcher_model_files": model_files.get(config["researcher"].get("model_path")),
+        "database": config["database"],
+        "output_dir": config["output_dir"],
+        "seed": config["seed"],
+        "binding_sha256": identity(
+            {
+                "config": config,
+                "config_sha256": file_sha256(path),
+                "data": data.fingerprint(),
+                "data_role_sha256": role_files,
+                "models": model_files,
+            }
+        ),
+    }
+
+
+def validate_campaign(paths, *, max_cycles):
+    """Freeze and validate every campaign cycle without loading target/researcher weights.
+
+    This is shared by the ordinary research campaign and the higher-level evolution planner so
+    the frozen inputs, fresh-hidden-role requirement, family correction and runtime recheck have
+    one implementation.
+    """
+    if not isinstance(paths, (list, tuple)):
+        raise ValueError("Campaign configs must be an explicit list")
     if type(max_cycles) is not int or not 1 <= max_cycles <= 8 or not 1 <= len(paths) <= max_cycles:
         raise ValueError(
             "Campaign requires 1–8 explicit configs within max_cycles; no unbounded loop"
         )
-    # All plans/data fixed before the first target runs. Fresh hidden prompts and one database.
-    loaded = [load_config(p) for p in paths]
-    if len({c["database"] for c, _ in loaded}) != 1:
+    config_paths = [str(regular(path)) for path in paths]
+    if len(set(config_paths)) != len(config_paths):
+        raise ValueError("Each campaign cycle needs a distinct frozen config and fresh data")
+    loaded = [load_config(path) for path in config_paths]
+    if len({config["database"] for config, _ in loaded}) != 1:
         raise ValueError("Campaign cycles must share the authoritative memory/holdout ledger")
+    if len({config["output_dir"] for config, _ in loaded}) != len(loaded):
+        raise ValueError("Campaign cycles require distinct run output directories")
     hidden = set()
-    for config, data in loaded:
-        preflight(config, data)
-        if from_dict(Budget, config["budget"]).family_size < max(
-            44, sum(from_dict(Budget, c["budget"]).repeats * 3 for c, _ in loaded)
-        ):
+    checked_rows = []
+    required_family_size = max(
+        44, sum(from_dict(Budget, config["budget"]).repeats * 3 for config, _ in loaded)
+    )
+    for path, (config, data) in zip(config_paths, loaded):
+        checked = preflight(config, data)
+        if from_dict(Budget, config["budget"]).family_size < required_family_size:
             raise ValueError(
                 "Family correction does not cover all predeclared campaign seed/gate checks"
             )
@@ -907,6 +971,7 @@ def run_campaign(paths, *, max_cycles):
         if keys & hidden:
             raise ValueError("Each campaign cycle needs fresh reserved/final/retention prompts")
         hidden |= keys
+        checked_rows.append(_campaign_cycle_binding(path, config, data, checked))
     all_roles = {}
     for _, data in loaded:
         for role in data.roles:
@@ -914,31 +979,31 @@ def run_campaign(paths, *, max_cycles):
                 if key in all_roles and all_roles[key] != role:
                     raise ValueError("Campaign prompt roles changed between cycles")
                 all_roles[key] = role
-    configs = [
-        identity(
-            {
-                "config": c,
-                "data": d.fingerprint(),
-                "models": preflight(c, d)["auxiliary_model_files"],
-            }
-        )
-        for c, d in loaded
-    ]
-    frozen_software = software_inventory()
+    return {
+        "schema_version": 1,
+        "kind": "validated-bounded-research-campaign",
+        "max_cycles": max_cycles,
+        "cycle_count": len(checked_rows),
+        "shared_database": loaded[0][0]["database"],
+        "cycles": checked_rows,
+        "software": software_inventory(),
+        "models_loaded": False,
+        "network_accessed": False,
+        "fresh_reserved_final_robustness_retention": True,
+        "source_code_and_inputs_frozen": True,
+    }
+
+
+def run_campaign(paths, *, max_cycles):
+    """Run a prevalidated finite campaign; no code generation is executed and no base is overwritten."""
+    frozen = validate_campaign(paths, max_cycles=max_cycles)
     reports = []
-    for path, binding in zip(paths, configs):
+    for cycle in frozen["cycles"]:
+        path = cycle["config_path"]
         config, data = load_config(path)
-        assert_software(frozen_software)
-        if (
-            identity(
-                {
-                    "config": config,
-                    "data": data.fingerprint(),
-                    "models": preflight(config, data)["auxiliary_model_files"],
-                }
-            )
-            != binding
-        ):
+        assert_software(frozen["software"])
+        current = _campaign_cycle_binding(path, config, data, preflight(config, data))
+        if current != cycle:
             raise ValueError("Campaign config/data/model changed after its initial validation")
         report = run_research(path)
         reports.append(

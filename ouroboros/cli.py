@@ -282,6 +282,28 @@ def parser():
     inspect_run.add_argument(
         "--database", help="Explicit relocated authoritative database, otherwise use recorded path"
     )
+    evolution = commands.add_parser(
+        "evolve",
+        help="Plan and run a finite local self-improvement campaign with shared memory and independent gates",
+    )
+    evolution_ops = evolution.add_subparsers(dest="evolution_operation", required=True)
+    evolution_plan = evolution_ops.add_parser(
+        "plan",
+        help="Freeze local model, fresh cycle configs/data and source bindings without loading weights",
+    )
+    evolution_plan.add_argument("--config", action="append", required=True)
+    evolution_plan.add_argument("--max-cycles", type=int, required=True)
+    evolution_plan.add_argument(
+        "--directory", required=True, help="New directory for the immutable plan and receipts"
+    )
+    evolution_check = evolution_ops.add_parser(
+        "check", help="Reverify an evolution plan; no model load or inference"
+    )
+    evolution_check.add_argument("--plan", required=True)
+    evolution_run = evolution_ops.add_parser(
+        "run", help="Consume a frozen evolution plan once; interrupted plans are never resumed"
+    )
+    evolution_run.add_argument("--plan", required=True)
     foundation_init = research_ops.add_parser(
         "init", help="Create explicitly synthetic foundation fixtures/config, no model download"
     )
@@ -597,6 +619,22 @@ def main(argv=None):
                 from .research.project import init_foundation
 
                 emit(init_foundation(args.directory, args.model_path))
+        elif args.command == "evolve":
+            from .evolution import check_evolution_plan, create_evolution_plan, run_evolution
+
+            if args.evolution_operation == "plan":
+                result = create_evolution_plan(
+                    args.directory,
+                    args.config,
+                    max_cycles=args.max_cycles,
+                )
+            elif args.evolution_operation == "check":
+                result = check_evolution_plan(args.plan)
+            else:
+                result = run_evolution(args.plan)
+            emit(result)
+            if result.get("status") in ("failed", "interrupted", "partial_or_failed"):
+                return 2
         elif args.command == "init":
             from .project import init_project
 

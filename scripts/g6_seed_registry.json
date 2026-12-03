@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "github_campaign_seed_policy": {
+    "kind": "workflow-run-number",
+    "base": 1000000,
+    "episodes_per_run": 20,
+    "reruns_allowed": false
+  },
+  "consumed_ranges": [
+    {
+      "first_seed": 201,
+      "last_seed": 220,
+      "source_run_id": null,
+      "source_run_number": null,
+      "source_branch": null,
+      "design_sha256": null,
+      "legacy": true
+    },
+    {
+      "first_seed": 601,
+      "last_seed": 620,
+      "source_run_id": null,
+      "source_run_number": null,
+      "source_branch": null,
+      "design_sha256": null,
+      "legacy": true
+    },
+    {
+      "first_seed": 701,
+      "last_seed": 720,
+      "source_run_id": 44878971955,
+      "source_run_number": null,
+      "source_branch": "arena/4dd3ddb6-ouroboros",
+      "design_sha256": "f166076cfc02432e604bf089056006da3e2589c7425df42fa8f19afb9caa43e5",
+      "legacy": true
+    }
+  ]
+}
