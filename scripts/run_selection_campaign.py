@@ -13,9 +13,10 @@ import json
 import sqlite3
 from pathlib import Path
 
+from ouroboros.core.checkpoints import file_sha256
 from ouroboros.research.contracts import Budget, identity
 from ouroboros.research.controller import run_campaign
-from ouroboros.research.dataset import write_dataset
+from ouroboros.research.dataset import verify_dataset, write_dataset
 from ouroboros.research.memory import ExperimentMemory
 from ouroboros.research.provenance import write_once
 from ouroboros.research.selection import (
@@ -25,8 +26,13 @@ from ouroboros.research.selection import (
     design_magnitude,
 )
 
-CONSUMED_SEED_RANGES = ((201, 220), (601, 620), (701, 720))
-DEFAULT_FIRST_SEED = 721
+SEED_REGISTRY_PATH = Path(__file__).with_name("g6_seed_registry.json")
+_SEED_REGISTRY = json.loads(SEED_REGISTRY_PATH.read_text(encoding="utf-8"))
+CONSUMED_SEED_RANGES = tuple(
+    (row["first_seed"], row["last_seed"]) for row in _SEED_REGISTRY["consumed_ranges"]
+)
+GITHUB_SEED_BASE = _SEED_REGISTRY["github_campaign_seed_policy"]["base"]
+GITHUB_EPISODES_PER_RUN = _SEED_REGISTRY["github_campaign_seed_policy"]["episodes_per_run"]
 MAGNITUDE_V2_SHA256 = "f166076cfc02432e604bf089056006da3e2589c7425df42fa8f19afb9caa43e5"
 COMPACT_CAMPAIGN_BUDGET = Budget(
     max_steps=60,
@@ -44,7 +50,7 @@ COMPACT_CAMPAIGN_BUDGET = Budget(
 
 
 def validate_fresh_seed_range(first_seed, episodes):
-    """Refuse known G6 seed blocks; a new directory alone does not make data fresh."""
+    """Refuse registered consumed ranges; GitHub campaigns use unique workflow-run blocks."""
     if type(first_seed) is not int or first_seed < 0:
         raise ValueError("first_seed must be a nonnegative integer")
     if type(episodes) is not int or episodes < 1:
@@ -59,6 +65,73 @@ def validate_fresh_seed_range(first_seed, episodes):
                 f"{consumed_first}–{consumed_last}; choose a fresh range"
             )
     return first_seed, last_seed
+
+
+def workflow_seed_range(run_number, episodes=GITHUB_EPISODES_PER_RUN):
+    """Allocate a unique block from GitHub's monotonic workflow run number, not user metadata."""
+    if type(run_number) is not int or run_number <= 0:
+        raise ValueError("source_run_number must be a positive integer")
+    if type(episodes) is not int or episodes != GITHUB_EPISODES_PER_RUN:
+        raise ValueError("GitHub G6 campaigns use exactly the registered 20-episode block")
+    first = GITHUB_SEED_BASE + run_number * GITHUB_EPISODES_PER_RUN
+    return validate_fresh_seed_range(first, episodes)
+
+
+def write_campaign_provenance(
+    root, *, first_seed, episodes, source_run_id, source_run_number, design_sha256
+):
+    """Bind the actual seed-bearing datasets/configs/data bytes and completed replay result."""
+    root = Path(root)
+    first, last = validate_fresh_seed_range(first_seed, episodes)
+    if (source_run_id is None) != (source_run_number is None):
+        raise ValueError("GitHub source run id and run number must be supplied together")
+    if source_run_id is not None:
+        if type(source_run_id) is not int or source_run_id <= 0:
+            raise ValueError("source_run_id must be a positive integer")
+        if (first, last) != workflow_seed_range(source_run_number, episodes):
+            raise ValueError(
+                "Campaign seed range does not match its unique GitHub workflow run number"
+            )
+    result_path = root / "selection_result.json"
+    if source_run_id is not None and (
+        result_path.is_symlink()
+        or not result_path.is_file()
+        or design_sha256 != MAGNITUDE_V2_SHA256
+    ):
+        raise ValueError("Reportable G6 campaigns require the frozen magnitude_v2 result file")
+    result_sha256 = file_sha256(result_path) if result_path.is_file() else None
+    episodes_manifest = []
+    for seed in range(first, last + 1):
+        directory = root / f"episode-{seed}"
+        verify_dataset(directory)
+        manifest_path, config_path = directory / "manifest.json", directory / "foundation.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if manifest.get("seed") != seed:
+            raise ValueError(f"Episode {seed} dataset manifest seed mismatch")
+        episodes_manifest.append(
+            {
+                "seed": seed,
+                "manifest_sha256": file_sha256(manifest_path),
+                "foundation_sha256": file_sha256(config_path),
+                "data_sha256": {
+                    role: file_sha256(directory / entry["path"])
+                    for role, entry in manifest["files"].items()
+                },
+            }
+        )
+    receipt = {
+        "schema_version": 1,
+        "kind": "ouroboros-g6-campaign-provenance",
+        "source_run_id": source_run_id,
+        "source_run_number": source_run_number,
+        "first_seed": first,
+        "last_seed": last,
+        "design_sha256": design_sha256,
+        "result_sha256": result_sha256,
+        "episodes": episodes_manifest,
+    }
+    write_once(root / "campaign_provenance.json", receipt)
+    return receipt
 
 
 def prepare(root, *, episodes, first_seed, model_path):
@@ -91,9 +164,11 @@ def main():
     parser.add_argument(
         "--first-seed",
         type=int,
-        default=DEFAULT_FIRST_SEED,
-        help=("First fresh seed (consumed G6 ranges 201–220, 601–620 and 701–720 are refused)"),
+        required=True,
+        help="First seed in a fresh block; GitHub runs derive this from their unique workflow run number",
     )
+    parser.add_argument("--source-run-id", type=int)
+    parser.add_argument("--source-run-number", type=int)
     parser.add_argument("--model", required=True)
     parser.add_argument(
         "--batch",
@@ -118,9 +193,22 @@ def main():
             "covers 7 x 2 repeats x 3 gate checks = 42 of 44"
         )
     try:
-        validate_fresh_seed_range(arguments.first_seed, arguments.episodes)
+        seed_range = validate_fresh_seed_range(arguments.first_seed, arguments.episodes)
+        if (arguments.source_run_id is None) != (arguments.source_run_number is None):
+            raise ValueError("--source-run-id and --source-run-number must be supplied together")
+        if arguments.source_run_id is not None:
+            if type(arguments.source_run_id) is not int or arguments.source_run_id <= 0:
+                raise ValueError("--source-run-id must be a positive integer")
+            if seed_range != workflow_seed_range(arguments.source_run_number, arguments.episodes):
+                raise ValueError(
+                    "GitHub campaign seeds must derive from the source workflow run number"
+                )
     except ValueError as exc:
         raise SystemExit(str(exc)) from exc
+    if arguments.source_run_id is not None and (
+        not arguments.analyse or arguments.design != "magnitude_v2"
+    ):
+        raise SystemExit("GitHub reportable campaigns require the frozen magnitude_v2 analysis")
     if arguments.analyse and arguments.episodes < 20:
         raise SystemExit("magnitude_v2 confirmation requires at least 20 logged fresh episodes")
 
@@ -169,6 +257,15 @@ def main():
         if result["design_sha256"] != predeclared["content_sha256"]:
             raise RuntimeError("Analysis design differs from the pre-run frozen design")
         write_once(root / "selection_result.json", result)
+        if arguments.source_run_id is not None:
+            write_campaign_provenance(
+                root,
+                first_seed=arguments.first_seed,
+                episodes=arguments.episodes,
+                source_run_id=arguments.source_run_id,
+                source_run_number=arguments.source_run_number,
+                design_sha256=predeclared["content_sha256"],
+            )
         print(json.dumps(result, indent=1, sort_keys=True))
 
 

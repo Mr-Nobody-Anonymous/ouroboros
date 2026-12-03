@@ -317,7 +317,7 @@ def load_config(path):
     }
     if (
         not isinstance(value, dict)
-        or set(value) - required - {"teacher", "checkpoint_selection"}
+        or set(value) - required - {"teacher", "checkpoint_selection", "held_out_transfer"}
         or required - set(value)
         or type(value["schema_version"]) is not int
         or value["schema_version"] != VERSION
@@ -375,7 +375,24 @@ def load_config(path):
             ).absolute()
         )
         integer(researcher.get("max_new_tokens", 256), "researcher token budget", 32, 512)
-    return value, ResearchData.load(value["data"])
+    data = ResearchData.load(value["data"])
+    transfer = value.get("held_out_transfer")
+    if "held_out_transfer" in value and transfer is None:
+        raise ValueError("Omit held_out_transfer to disable the opt-in criterion")
+    if transfer is not None:
+        if (
+            not isinstance(transfer, dict)
+            or set(transfer) != {"schema_version", "minimum_delta"}
+            or type(transfer["schema_version"]) is not int
+            or transfer["schema_version"] != 1
+        ):
+            raise ValueError("Held-out transfer gate requires the version-1 frozen criterion")
+        number(transfer["minimum_delta"], "held-out transfer minimum_delta", 0, 1)
+        if transfer["minimum_delta"] >= 1:
+            raise ValueError("Held-out transfer minimum_delta must be strictly below 1")
+        if not data.split["held_out"]:
+            raise ValueError("Held-out transfer criterion requires declared held-out domains")
+    return value, data
 
 
 def commands():

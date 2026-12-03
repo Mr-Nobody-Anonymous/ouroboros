@@ -136,10 +136,11 @@ recipes. The researcher's history context is restricted to
 `context/family/useful/cost` — never prior report bodies, so a model cannot mine earlier
 hidden-set outcomes.
 
-An updated posterior is **not** evidence that future experiment selection improved. The
-predeclared comparison now exists and is frozen before analysis (`selection.py`, see G6), but
-the real log holds far fewer episodes than its predeclared minimum, so it reports
-`insufficient_data` rather than a win.
+An updated posterior is **not** evidence that future experiment selection improved. The original
+binary replay was non-discriminating; a separate magnitude_v2 design was frozen and run on 20 fresh
+real episodes. Its positive mean did not satisfy the frozen positive-median rule, so the decision
+remains `not_established`. This is offline replay, not a learned researcher or improved online
+selection policy.
 
 ## Status by subsystem
 
@@ -155,7 +156,7 @@ the real log holds far fewer episodes than its predeclared minimum, so it report
 | Reproducible training | partial | deterministic flags, seeded order, full traces, optimizer/RNG export; no mid-step resume, no sequence packing |
 | Independent evaluation | implemented (this scope) | fresh worker, per-seed, clustered tests, holdout ledger |
 | Persistent experiment memory | implemented | SQLite authority + hash-bound JSON/checkpoints |
-| Strategy learning | partial | transparent posterior ranking plus a predeclared, hash-frozen selection-policy comparison; real evidence is `insufficient_data` |
+| Strategy learning | partial | transparent posterior ranking plus a predeclared, hash-frozen magnitude replay; 20 fresh episodes, `not_established`, no online learning |
 | Recovery and safety | partial | state machine, lock, watchdogs, interruption, explicit recovery; **not** an OS sandbox |
 | Bounded orchestration | implemented | one loop plus a finite, explicitly capped campaign |
 
@@ -171,9 +172,12 @@ the real log holds far fewer episodes than its predeclared minimum, so it report
 | A host-authored candidate clears **every** gate | **yes, on a narrow task** — the two-domain `focused` profile (`g3-focused-02`, seed 402, fresh data) passed validation 0.000→0.933, reserved →0.500, final →0.842, robustness →0.975 and retention 1.000→1.000, promoting two verified, ledger-bound checkpoints. Saturated template task, host-authored, not a capability result |
 | A host-designed LoRA clears **every** gate on the five-domain task | **no** — that candidate was rejected at the reserved gate: pooled p = 0.00049 but per-seed p = 0.0078 and 0.0020 against α = 0.001136 |
 | A model independently proposes a valid, useful experiment | **not established, with the failure mode recorded** — the local proposer exhausted its token budget and degenerated, the run abstained and no host fallback was executed |
-| A predeclared selection-policy comparison runs on real episodes | **yes, null** — 20 real episodes, frozen design hash unchanged, primary and null tied in 20/20 (mechanism identified), decision `not_established` |
+| A predeclared selection-policy comparison runs on real episodes | **yes, null** — the original binary replay tied in 20/20; a separate fresh magnitude_v2 replay of 20 episodes had mean +0.0500, median 0.0000, 8 better / 0 worse / 12 ties, p = 0.00390625, and remained `not_established` under its positive-median rule |
+| A genuine pretrained model-authored G5 edit reaches the independent candidate gates | **no, on the fresh attempt** — two editor seeds returned 0 valid commands and 0 edits; no candidate entered development/reserved promotion gates. Restoration and source-integrity checks passed; [attempt evidence](evidence/g5-model-authored-attempt.json) |
 | An autonomous edit survives all gates | **not established** |
-| The researcher or selection policy improves with experience | **not established** — no real-data replay yet; the predeclared comparison reports `insufficient_data` on the available log |
+| The researcher or selection policy improves with experience | **not established** — magnitude_v2 is an offline replay of recorded candidates, not online learning or a capability result |
+
+For the distinction between agent-code evolution, program search, training-recipe evolution, memory-based adaptation, and actual foundation-model weight updates, see the [related-systems research map](RELATED_SELF_IMPROVEMENT_SYSTEMS.md). These neighboring projects are complementary references, not evidence that Ouroboros has completed autonomous self-improvement.
 
 The 360M study (22 arms, 64 model replies, 0 numerical edits) and the OOM-interrupted 135M
 study are preserved unchanged in [discovery results](DISCOVERY_RESULTS.md); the foundation
@@ -289,7 +293,7 @@ seed**, and the observed counts (7 vs 9, 11 vs 12) show the variance is wide eno
 60-problem hidden role is the minimum, not a comfortable margin. More seeds and more hidden
 problems remain the honest next step.
 
-### Selection-policy comparison (G6): 20 real episodes, null result
+### Original binary selection-policy comparison (G6 v1): 20 real episodes, null result
 
 `ouroboros/research/selection.py` freezes the design *before* it looks at any outcome:
 policies `proposal_order` / `posterior_optimistic` (primary) / `random_fixed_seed`, one-sided
@@ -326,13 +330,43 @@ evidence that the two policies are equivalent; the `random_fixed_seed` arm scori
 noise from the same tie-breaking. Making the comparison informative is a new predeclared design,
 not a retrofitted one: rank by measured magnitude (the log stores practice accuracy, so a
 magnitude-based statistic is testable offline) or compare families whose success rates actually
-differ. Until then G6 keeps its `not_established` verdict.
+differ. The binary v1 result remains `not_established`; the separate preregistered magnitude_v2
+replay below is a new analysis and also remains `not_established`.
 
 The machinery itself was checked separately, always labelled non-evidence: a synthetic 48–60
 episode fixture with a known family advantage yields `policy_better_on_replay` at p ≈ 1.2e-4
 with the null never winning, an ambiguous fixture stays `not_established`, fewer than 20
 episodes returns `insufficient_data`, and a unit test replays 24 logged episodes through the
 real SQLite log.
+
+### Fresh magnitude_v2 selection replay (G6): 20 episodes, not established
+
+The distinct magnitude design was frozen before its confirmation campaign. Source Actions run
+`44878971955` (source commit `9e1439898f85cd91e775ed2370b3efc3b05af41e`) completed 20
+candidate episodes on separate generated `compact` datasets. The source replay reported seeds
+701–720; the report-only job at that time trusted `report_first_seed` and did not cross-check the
+episode manifests. The campaign was **not rerun** during the later engineering review. The prior
+summary remains the recorded scientific result; this checkout does not contain the downloaded
+source ZIP, so the new artifact validator has not been applied to that historical payload locally.
+
+| Quantity | Recorded result |
+| --- | --- |
+| Frozen design SHA-256 | `f166076cfc02432e604bf089056006da3e2589c7425df42fa8f19afb9caa43e5` |
+| Complete candidate episodes | 20 |
+| Mean practice delta | `magnitude_ucb` 0.3000; `proposal_order` 0.2500; `random_fixed_seed` 0.2750 |
+| Primary-minus-null mean / median | +0.0500 / 0.0000 |
+| Primary better / null better / ties | 8 / 0 / 12 |
+| One-sided sign-flip p-value | 0.00390625 (exact) |
+| Frozen decision | **`not_established`** — the median was not positive |
+
+The positive mean and small p-value do not override the design's positive-median requirement.
+This remains an offline replay of recorded candidates, not online learning, autonomous improvement
+or a general-capability result. Future GitHub campaigns now allocate a non-reused block from the
+workflow run number (and reject reruns); the report job validates the source workflow/job and derives
+seeds from each episode's dataset manifest. New campaign artifacts include a receipt binding the
+run ID/number, design/result hashes, per-episode config/manifest hashes and all role-data hashes.
+The registered 701–720 legacy range exists only to permit report-only handling of the preserved
+source run; it is not a seed block to collect again.
 
 ### Independent model proposal (G4): abstention, no fallback
 
@@ -592,10 +626,10 @@ issues or a changelog entry.
 | --- | --- |
 | G1 | **Closed for the plumbing, negative for promotion.** A clean pretrained run now completes on owned data (numbers above) and the follow-up/retention path has executed. What remains is *scientific*: with 30 validation problems the exact test cannot go below 2⁻⁹ unless more problems separate the arms, so the α = 0.05/44 gate needs a bigger validation role (G7) before a candidate can pass. |
 | G2 | **Closed, with limits stated.** The owned dataset exists (380 unique prompts, 5 domains, 8 independent roles, hashed manifest, verification and tamper detection) and is used by the run above. It is template-generated and not a benchmark; a semantically harder task family is still missing (G3). |
-| G3 | **Open scientifically, with the first non-saturated measurement.** On a declared carry-composition holdout (`g3-staged-01`, seed 501) a candidate learned the answer format and partial in-distribution arithmetic (validation 0.000 → 0.4375) and transferred **exactly 0.000** to the held-out composition at every gate and both seeds. The pooled gates still promoted it, which shows the gate set does not test compositional transfer; a holdout criterion is specified as the next predeclared design rather than applied after the fact. Closed for the gate chain: a two-domain `focused` run carries a candidate through all five gates (0.933 / 0.500 / 0.842 / 0.975 / retention 1.000→1.000, two promoted checkpoints), and the five-domain candidate still fails at the reserved gate (0.0078 / 0.0020 vs α = 0.001136). |
+| G3 | **Open scientifically, transfer safeguard implemented prospectively.** On `g3-staged-01`, seed 501, the candidate learned answer format and partial in-distribution arithmetic (validation 0.000 → 0.4375) but transferred **exactly 0.000** to the held-out composition at every gate and both seeds; the original pooled gates promoted it. The old record is unchanged. New `staged` configs now freeze a strict positive held-out delta requirement and the controller reports/enforces it per held-out domain, seed and independent gate. This is a prospective safeguard, not evidence of transfer. Closed for the gate chain: a two-domain `focused` run carries a candidate through all five gates (0.933 / 0.500 / 0.842 / 0.975 / retention 1.000→1.000, two promoted checkpoints), and the five-domain candidate still fails at the reserved gate (0.0078 / 0.0020 vs α = 0.001136). |
 | G4 | **Interface closed, capability open — both measured.** Eight executed runs against the real target. The interface failure is fixed by three rules forced by observed degeneration: numeric fields become enums, free text becomes a choice among declared claims, and menus are derived from the budget. `g4-local-07` is a complete, self-closing, repair-free proposal from a 135M model in 86 tokens. The capability is not fixed: the same interface flips between `experiment` and `abstain` with the context, `confidence_percent` is always 0, and the claim is asserted rather than argued. Next: a stronger researcher behind the frozen `v4` interface. |
 | G5 | **Not executed.** No weight-space or architectural edit has been run through this gate chain. The gates, holdout ledger, plan/seal machinery and rollback all exist; what is missing is the wiring between the lab/discovery edit path (its own evaluator, its own data) and these gates. That integration is milestone D, and it cannot reuse the consumed 360M/135M prompts. |
-| G6 | **Executed, null, mechanism identified.** 20 real episodes were collected and replayed under the frozen design (hash unchanged): primary and null tied in 20/20 episodes (p = 1.0) because both candidate families beat the baseline in every episode, so the binary posterior could not separate them. Decision `not_established`, reported as a null. A discriminating design (magnitude-based statistic or families with different success rates) is the next predeclared step; no policy claim is made now. |
+| G6 | **Executed, null, mechanism identified; report provenance strengthened.** The original binary comparison remains frozen and tied 20/20 (p = 1.0). A separate fresh magnitude_v2 replay (hash `f166076c…`) reported 8 better / 0 worse / 12 ties, mean +0.0500, median 0.0000, exact p = 0.00390625; its positive-median rule therefore returned `not_established`. It is offline replay only. The old campaign was not rerun; its earlier report used seed metadata without manifest cross-check. New workflows derive seeds from episode manifests and bind fresh campaign artifacts to unique workflow runs. |
 | G7 | **Power is characterized, replication is still thin.** With the power profile the exact per-seed test needs ≥ 10 separating problems to beat α = 0.001136; observed counts were 7 vs 9 and 11 vs 12, and doubling the training role at a fixed step budget hurt. Two seeds and one machine remain: more seeds and larger hidden roles are the next step, and no variance estimate over seeds should be quoted from two of them. |
 
 ### Engineering (implemented but bounded)

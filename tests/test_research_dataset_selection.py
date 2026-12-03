@@ -197,19 +197,19 @@ def test_unknown_profile_is_refused():
         owned.build(17, profile="enormous")
 
 
-def test_g6_campaign_defaults_to_a_fresh_seed_range_and_refuses_consumed_ranges():
+def test_g6_campaign_uses_unique_workflow_seed_blocks_and_refuses_consumed_ranges():
     import runpy
     from pathlib import Path
 
     script = Path(__file__).resolve().parents[1] / "scripts" / "run_selection_campaign.py"
     campaign = runpy.run_path(str(script))
     validate_fresh_seed_range = campaign["validate_fresh_seed_range"]
-    default_first_seed = campaign["DEFAULT_FIRST_SEED"]
     from ouroboros.research.contracts import identity
     from ouroboros.research.selection import design_magnitude
 
-    assert default_first_seed == 721
-    assert validate_fresh_seed_range(default_first_seed, 20) == (721, 740)
+    assert campaign["CONSUMED_SEED_RANGES"] == ((201, 220), (601, 620), (701, 720))
+    assert campaign["workflow_seed_range"](5, 20) == (1_000_100, 1_000_119)
+    assert validate_fresh_seed_range(721, 20) == (721, 740)
     assert campaign["MAGNITUDE_V2_SHA256"] == identity(design_magnitude())
     assert campaign["COMPACT_CAMPAIGN_BUDGET"].max_rss_bytes == 2400 * 1024**2
     for first_seed, episodes in (
@@ -229,4 +229,4 @@ def test_g6_campaign_defaults_to_a_fresh_seed_range_and_refuses_consumed_ranges(
         with pytest.raises(ValueError, match="overlaps consumed G6 seeds"):
             validate_fresh_seed_range(first_seed, episodes)
     with pytest.raises(ValueError, match="positive integer"):
-        validate_fresh_seed_range(default_first_seed, 0)
+        validate_fresh_seed_range(721, 0)

@@ -98,4 +98,4 @@ Core dependencies include NumPy, PyYAML and safetensors, **not Torch**. `pip ins
 - papers/research.json: curated source-linked metadata; regenerate PAPERS_INDEX.md with scripts/update_paper_index.py.
 - artifacts/manifest.json: starts empty; absent historical payloads are not recoverable from LFS patterns.
 
-Keep new upstream experiments in separate environments, preserve licenses and state what was and was not run. Unit tests and fixtures do not establish pretrained-model capability gains. Use the release tag or active branch for installation while the current pull request is unmerged; do not claim the old default branch already contains this implementation.
+Keep new upstream experiments in separate environments, preserve licenses and state what was and was not run. Unit tests and fixtures do not establish pretrained-model capability gains. The 0.5 implementation is merged into `main` at `ab451324d96780809d83de7f9d5fde25d4c69ab3`, but that does not imply a 0.5 release; use a reviewed release tag when a released version is required and the assigned active branch for unreleased work.

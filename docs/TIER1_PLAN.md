@@ -52,14 +52,27 @@ that makes the task compositional — whether the units column carries:
   still refuses any role that is **narrower** — a hidden role missing a domain could hide a
   failure. The split is written into `manifest.json` and into the run plan (`domain_split`).
 
-**Measurement.** Per-half accuracy is reported for the baseline and the candidate on every gate,
-so the result is a 2×2 (in-distribution vs held-out) × (before vs after) table, not one number.
-The gates themselves are unchanged (α = 0.05/44, per-seed reproducibility, zero-domain forgetting).
+**Measurement.** Per-domain accuracy is reported for the baseline and candidate on every gate,
+so the split is visible rather than hidden in one pooled score. New `staged` scaffolds write this
+criterion into `foundation.json` before execution:
+
+```json
+"held_out_transfer": {"schema_version": 1, "minimum_delta": 0.0}
+```
+
+For each independent evaluation role (validation, reserved, final, robustness and retention),
+every fixed candidate replication must score **strictly more** than `minimum_delta` above baseline
+in **each** declared held-out domain. Retention checks the candidate against the corresponding
+unadapted base before and after the fixed follow-up; candidate pre/post-follow-up is still a
+non-regression check. The original pooled significance, per-seed reproducibility and
+zero-domain-forgetting rules remain in force. The opt-in criterion is hash-bound in the run config
+and plan; old configs without it retain their historical gate behavior.
 
 **Falsification / acceptance.**
-* *Accepted* only if the candidate improves the **held-out** half at every seed, below saturation.
+* *Accepted for transfer* only if each held-out domain has a strict positive delta at every seed
+  and independent gate (or exceeds another threshold declared before the run).
 * A gain confined to the in-distribution half is a **negative** result about transfer and is
-  reported as such.
+  rejected by this criterion.
 * A flat zero on both halves means the family is beyond the budget at this model size — also a
   result, and it moves the next step to more steps or a smaller task, not to a wider claim.
 
@@ -78,11 +91,13 @@ partial in-distribution arithmetic, and transferred **nothing** to the compositi
 Verdict: **negative for transfer, positive for measurement** — the family is genuinely
 non-saturated (0.33–0.53, never 1.000) and the split discriminates.
 
-**Gate consequence (declared, not retro-applied).** The pooled gates promoted a candidate with a
-0.000 held-out half, because "no domain worse than baseline" is satisfied by 0.000. The next
-predeclared G3 design therefore adds one criterion *before* running: a candidate claiming
-compositional transfer must show a positive held-out delta at every seed. It is not applied to
-`g3-staged-01`, whose record stays as measured.
+**Gate consequence (implemented prospectively, not retro-applied).** The pooled gates promoted a
+candidate with a 0.000 held-out half, because "no domain worse than baseline" is satisfied by
+0.000. Newly generated `staged` datasets now predeclare the strict positive held-out delta above
+in their config; the controller records and applies it at each independent gate. It is **not**
+applied to `g3-staged-01`, whose original promotion and 0.000 transfer result remain unchanged.
+This safeguard tests transfer on the declared template composition only; it does not establish
+reasoning or broad generalization.
 
 ---
 
@@ -164,9 +179,19 @@ negative result than a silent abstention, because it shows where the model faile
 
 **Problem.** The gates, seal, ledger, rollback and promotion machinery all exist and have run. The
 edit path (weight-space / architectural edits, its own evaluator and data) does not submit
-candidates to them. Connecting the two is milestone D.
+candidates to them. Connecting the two is milestone D. For external examples that distinguish
+self-modifying agent code, evolutionary program search, training-recipe evolution, and memory-based
+adaptation, see the [related-systems research map](RELATED_SELF_IMPROVEMENT_SYSTEMS.md).
 
 **Design (authority separation first, plumbing second).**
+
+A separate `ouroboros evolve` coordinator now freezes and runs bounded research-foundation
+campaigns across fresh data cycles, sharing a provenance-bound SQLite history and independent
+gates. It is a real integration layer for measured self-evaluation, supported SFT/adapter recipe
+search and cross-cycle evidence—not the missing lab numerical-edit bridge. It does not carry
+candidate weights into the next cycle, execute generated source, or change arbitrary model
+architecture. G5 remains open until a genuine lab-authored candidate enters the same independent
+foundation gates and passes them.
 
 | authority | may do | may not |
 | --- | --- | --- |
@@ -185,8 +210,21 @@ its bytes; (b) an edit that was never described by the researcher cannot enter t
 
 **Why it is last.** It needs a fresh data family (the consumed 360M/135M prompts and the `g3-*`
 hidden roles are spent), and it is the only gap where a *wrong* wiring could silently let an
-unsealed artifact be scored on hidden data. Both risks are protocol risks, not compute risks, so
-this one is designed and fixture-tested before any real run.
+unsealed artifact be scored on hidden data. Both risks are protocol risks, not compute risks.
+Protocol fixtures are necessary, but they do not substitute for a genuine model-authored attempt.
+
+**Genuine pretrained attempt (2026-11-19; no useful edit).** A locally loaded SmolLM2-135M-Instruct
+Q4_1-derived float32 model was run on fresh generated `staged` data (data seed `20261119`, domains
+`carry_add` and `carry_add_carry`) under `schema_staged`, with editor seeds 17 and 42. Each run
+exhausted four editor generations: all four replies were invalid JSON, yielding **0 valid commands,
+0 edit attempts and 0 nonempty edits per seed**. No candidate reached development or reserved
+promotion gates. The 80-item final role and fixed follow-up were baseline-only (final accuracy 0.0;
+retention was labelled `baseline_no_edit`, not edit retention). The base was restored and source
+model files were unchanged in both runs. This is an honest real attempt, **not G5 completion or
+capability evidence**. The model ran CPU-only; no host-scripted fallback or accepted candidate was
+substituted. Hashes, artifact paths and the read-only integrity-review receipt are recorded in the
+[G5 attempt evidence](evidence/g5-model-authored-attempt.json); raw replies and full run artifacts
+remain in ignored local output directories.
 
 ---
 
@@ -208,10 +246,10 @@ left on this log.
   which is fixed **before** the replay and reported with the result.
 
 Because this changes the statistic, it is a new design: new module constant, new design hash, and a
-new replay directory. The old design stays frozen and its result stays `not_established` — the
-magnitude design does not retro-fit a win into the old log, and the first replay on the existing 20
-episodes is labelled **exploratory re-analysis** (the log has been seen). Confirmation requires new
-episodes collected after the design is frozen.
+new replay directory. The old binary result stays frozen at `not_established`; magnitude_v2 does
+not retro-fit a win into that old log. Its confirmation campaign collected a separate fresh block
+after the magnitude design was frozen. Any future change to this statistic or decision rule is a
+new design, not a revision of either result.
 
 **Built so far.** `design_magnitude()` (hash `f166076cfc02432e…`, distinct from v1's
 `23505c2aefd0404d…`), `magnitude_ucb` arm policy with forced exploration, `compare_magnitude()`
@@ -219,9 +257,15 @@ and `analyse_magnitude()`, reachable through `research compare-selection --desig
 Unit-tested on a synthetic log where both arms always improve (the exact shape that made v1 tie):
 v2 reports 0 episodes worse, ≥ half better, positive median, `policy_better_on_replay`.
 
-**Not yet run on real episodes.** The v1 campaign ledger was consumed by a sandbox reset, so the
-first real replay needs ~20 fresh `compact` episodes. Until that replay exists the design is
-*frozen and validated, not evidenced* — and the writeup says so.
+**Measured on a fresh real-episode block.** The preserved source workflow run `44878971955`
+(source commit `9e1439898f85cd91e775ed2370b3efc3b05af41e`) reported 20 episodes, seeds 701–720.
+Recorded primary-minus-null mean / median was +0.0500 / 0.0000; primary better / null better /
+ties was 8 / 0 / 12; exact one-sided p = 0.00390625. The frozen rule requires a positive median,
+so the result is **`not_established`**. The original report supplied the seed range as dispatch
+metadata without comparing it to episode manifests; a new report validator now derives the range
+from those manifests and new campaign receipts bind actual configs/data hashes. The source ZIP was
+not downloaded into this checkout and this campaign was **not rerun**; this documentation preserves
+the existing result and caveat without claiming local revalidation of that artifact.
 
 **Falsification / acceptance.** `policy_better_on_replay` requires the magnitude comparison to
 separate the arms at α with a positive median; anything else is reported as `not_established` with

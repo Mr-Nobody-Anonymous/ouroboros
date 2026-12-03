@@ -199,6 +199,7 @@ a new prior plan and output directory, not an overwrite of this evidence.
   training retention has been demonstrated. A new study would require its own prior plan,
   unseen editing/evaluation tasks and unchanged independent success criteria.
 
-All 22 remote arms asserted full resident/source restoration. The PR remains unmerged;
-these are development-branch results, not a release or a claim that adding APIs has solved
-the scientific problem.
+All 22 remote arms asserted full resident/source restoration. PR #1 was later merged into
+`main` at `ab451324d96780809d83de7f9d5fde25d4c69ab3`; these remain the original
+development-branch measurements, not a release or a claim that adding APIs has solved the
+scientific problem.

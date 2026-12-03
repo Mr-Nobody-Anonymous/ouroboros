@@ -17,7 +17,7 @@ numerical engine; the general lab below keeps its original 19 actions and three 
 
 ## 1. Install and run the model-driven starter
 
-Use the active branch linked in the [README](../README.md); it is not on the historical default branch/release yet. Python 3.10–3.12, Git and several GB of RAM/disk are recommended for the tested small CPU model.
+The 0.5 implementation is merged into `main`, but has not been published as a 0.5 release. Follow the [README](../README.md) for the current clone instructions; use the active feature branch only when testing unreleased changes. Python 3.10–3.12, Git and several GB of RAM/disk are recommended for the tested small CPU model.
 
 ```bash
 python scripts/install.py --profile research

@@ -28,7 +28,7 @@ git lfs pull --include='artifacts/objects/**'
 python scripts/verify_artifacts.py
 ```
 
-Git submodules and Git LFS solve different problems. Submodules pin another repository/commit; LFS pointers identify large objects. Run `git submodule update --init --depth 1` separately when you want upstream source. A GitHub source ZIP generally does not populate submodules; release/source archive handling of LFS content depends on repository/archive settings. Do not assume an archive includes external trees or LFS blobs. Use a reviewed tag or the active branch while the implementation PR is unmerged; the historical default branch is not silently replaced.
+Git submodules and Git LFS solve different problems. Submodules pin another repository/commit; LFS pointers identify large objects. Run `git submodule update --init --depth 1` separately when you want upstream source. A GitHub source ZIP generally does not populate submodules; release/source archive handling of LFS content depends on repository/archive settings. Do not assume an archive includes external trees or LFS blobs. The 0.5 implementation is merged into the current default branch, `main`, but no 0.5 release is implied; use a reviewed release tag when you specifically need a released version, or the active feature branch for unreleased changes.
 
 ## Register a file that really exists
 
