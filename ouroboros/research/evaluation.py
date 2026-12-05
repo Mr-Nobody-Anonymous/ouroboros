@@ -87,18 +87,46 @@ def validate_evaluation(value):
         raise ValueError("Evaluation summary disagrees with executor records")
 
 
-def gate(baseline, candidates, *, alpha, seed, require_improvement=True):
-    """A fixed recipe must reproduce its improvement at every predeclared training seed.
+def gate(
+    baseline,
+    candidates,
+    *,
+    alpha,
+    seed,
+    require_improvement=True,
+    held_out_domains=(),
+    minimum_held_out_delta=0.0,
+):
+    """Fixed gates, optionally including a prospectively declared held-out transfer floor.
 
     Each seed is tested separately, and the pooled test clusters all seeds by problem. The
     baseline's repeated predictions are NOT independent observations. No loss-based fallback.
+    A held-out transfer criterion is opt-in and must be frozen in the run config before inference;
+    when enabled, each held-out domain must improve by strictly more than its declared floor in
+    every replication. This does not alter any earlier report or historical decision.
     """
     validate_evaluation(baseline)
     if not candidates:
         raise ValueError("Candidate replications required")
-    pooled_before, pooled_after, repeats = [], [], []
+    if (
+        not isinstance(held_out_domains, (list, tuple))
+        or any(not isinstance(domain, str) or not domain for domain in held_out_domains)
+        or len(set(held_out_domains)) != len(held_out_domains)
+    ):
+        raise ValueError("Held-out transfer domains must be unique nonempty names")
+    if (
+        type(minimum_held_out_delta) not in (int, float)
+        or not math.isfinite(minimum_held_out_delta)
+        or not 0 <= minimum_held_out_delta < 1
+    ):
+        raise ValueError("Minimum held-out transfer delta must be finite in [0, 1)")
+    if set(held_out_domains) - set(baseline["summary"]["scores"]):
+        raise ValueError("Declared held-out transfer domain is absent from the measured role")
+    pooled_before, pooled_after, repeats, transfer_repeats = [], [], [], []
     for index, candidate in enumerate(candidates):
         validate_evaluation(candidate)
+        if set(held_out_domains) - set(candidate["summary"]["scores"]):
+            raise ValueError("Candidate evaluation is missing a declared held-out transfer domain")
         paired = paired_summary(baseline, candidate, seed=seed)
         floors = {
             domain: candidate["summary"]["scores"][domain] >= score
@@ -106,7 +134,23 @@ def gate(baseline, candidates, *, alpha, seed, require_improvement=True):
         }
         strict = candidate["summary"]["macro_accuracy"] > baseline["summary"]["macro_accuracy"]
         significant = paired["problem_sign_flip"]["p_value"] <= alpha
-        passed = all(floors.values()) and (not require_improvement or (strict and significant))
+        held_out_deltas = {
+            domain: candidate["summary"]["scores"][domain] - baseline["summary"]["scores"][domain]
+            for domain in held_out_domains
+        }
+        held_out_passed = all(delta > minimum_held_out_delta for delta in held_out_deltas.values())
+        passed = (
+            all(floors.values())
+            and (not require_improvement or (strict and significant))
+            and held_out_passed
+        )
+        transfer_repeats.append(
+            {
+                "replicate": index,
+                "deltas": held_out_deltas,
+                "passed": held_out_passed,
+            }
+        )
         repeats.append(
             {
                 "replicate": index,
@@ -114,6 +158,8 @@ def gate(baseline, candidates, *, alpha, seed, require_improvement=True):
                 "domain_floors": floors,
                 "strict_accuracy_improvement": strict,
                 "significant": significant,
+                "held_out_transfer_deltas": held_out_deltas,
+                "held_out_transfer_passed": held_out_passed,
                 "paired": paired,
             }
         )
@@ -128,17 +174,26 @@ def gate(baseline, candidates, *, alpha, seed, require_improvement=True):
     passed = all(r["passed"] for r in repeats) and (
         not require_improvement or pooled["problem_sign_flip"]["p_value"] <= alpha
     )
+    transfer = {
+        "enabled": bool(held_out_domains),
+        "domains": list(held_out_domains),
+        "minimum_delta": minimum_held_out_delta,
+        "rule": "candidate score minus baseline score must be strictly greater than minimum_delta in every held-out domain at every replication",
+        "replications": transfer_repeats,
+        "passed": all(row["passed"] for row in transfer_repeats),
+    }
     return {
         "passed": passed,
         "alpha": alpha,
         "strict_accuracy_only": True,
         "zero_domain_forgetting": True,
         "require_improvement": require_improvement,
+        "held_out_transfer": transfer,
         "replications": repeats,
         "problem_clustered": pooled,
         "reason": "all fixed gates passed"
         if passed
-        else "strict gain/significance or zero-domain-forgetting failed; no practice/loss rescue",
+        else "strict gain/significance, held-out transfer, or zero-domain-forgetting failed; no practice/loss rescue",
     }
 
 
@@ -162,17 +217,39 @@ def choose_practice(baseline, candidates):
 
 
 def retention_gate(
-    before_baseline, before_candidates, after_baseline, after_candidates, *, alpha, seed
+    before_baseline,
+    before_candidates,
+    after_baseline,
+    after_candidates,
+    *,
+    alpha,
+    seed,
+    held_out_domains=(),
+    minimum_held_out_delta=0.0,
 ):
     if len(before_candidates) != len(after_candidates) or len(after_baseline) != len(
         after_candidates
     ):
         raise ValueError("Matched fixed follow-up replications required")
     pre = gate(
-        before_baseline, before_candidates, alpha=alpha, seed=seed, require_improvement=False
+        before_baseline,
+        before_candidates,
+        alpha=alpha,
+        seed=seed,
+        require_improvement=False,
+        held_out_domains=held_out_domains,
+        minimum_held_out_delta=minimum_held_out_delta,
     )
     posts = [
-        gate(base, [candidate], alpha=alpha, seed=seed, require_improvement=False)
+        gate(
+            base,
+            [candidate],
+            alpha=alpha,
+            seed=seed,
+            require_improvement=False,
+            held_out_domains=held_out_domains,
+            minimum_held_out_delta=minimum_held_out_delta,
+        )
         for base, candidate in zip(after_baseline, after_candidates)
     ]
     retained = [

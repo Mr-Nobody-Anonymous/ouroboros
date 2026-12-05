@@ -1,107 +1,172 @@
 <p align="center">
-  <img src="docs/assets/ouroboros.png" alt="Ouroboros: a circuit-patterned serpent biting its tail" width="230">
+  <img src="docs/assets/ouroboros.png" alt="Ouroboros: a circuit-patterned serpent biting its tail" width="190">
 </p>
 
 <h1 align="center">Ouroboros</h1>
-<p align="center"><strong>A small model. Its own weights. Every edit measured.</strong></p>
-<p align="center">Diagnose → Hypothesize → Edit → Measure → Keep or Undo</p>
+<p align="center"><strong>Local model research, with guardrails and receipts.</strong></p>
+<p align="center">Propose → adapt → independently measure → accept, reject, or roll back</p>
+<p align="center">
+  <img alt="Python 3.10 to 3.12" src="https://img.shields.io/badge/Python-3.10--3.12-3776AB?logo=python&amp;logoColor=white">
+  <img alt="Local first" src="https://img.shields.io/badge/Runtime-local--first-2E8B57">
+  <img alt="MIT licensed code" src="https://img.shields.io/badge/Code%20license-MIT-555555">
+  <img alt="CPU quickstart" src="https://img.shields.io/badge/Quickstart-CPU%20tested-6A5ACD">
+</p>
 
-Ouroboros is a local research toolkit for bounded model adaptation. Run a small LLM that **chooses edits to its own weights**, or use the new **frozen-editor Research Lab** for model-authored JSON actions, multi-tensor numerical programs, instrumented reads and controlled experiments. Schema-constrained commands and practice-readiness diagnostics make failures inspectable rather than silently manufacturing success. A separate host measures candidates, rejects plateaus/regressions and records the evidence. No API key or GPU is required for the small CPU quickstart.
+Ouroboros is an experimental toolkit for **bounded, measurable model adaptation**. It includes
+small-model weight editing, a typed research lab, controlled training studies, and a finite
+multi-cycle coordinator. Local workers make candidate changes; a separate controller measures
+results and keeps the evidence. The small CPU quickstart needs no API key or GPU, and model
+provisioning is an explicit, hash-checked step.
 
-**Not magic self-improvement:** generated Python is never executed, the tiny pretrained model has **not** discovered a beneficial research edit, and a completed run can correctly accept **nothing**. LoRA training, replay and reversible patches remain separate, usable paths.
+> [!IMPORTANT]
+> This project has **not** demonstrated autonomous model improvement. Real pretrained-model
+> attempts have produced no beneficial model-authored edit; runs may reject every candidate, and
+> they have. A successful command means an experiment completed, **not** that the model improved.
+> Generated Python is not executed, and this toolkit is not an operating-system sandbox.
 
-[Closed-loop discovery](docs/DISCOVERY_EXPERIMENTS.md) · [Research Lab](docs/RESEARCH_LAB.md) · [Paper gaps](docs/PAPER_PARITY.md) · [Small-LLM guide](docs/SELF_EDITING.md) · [MCP](docs/MCP.md) · [Test evidence](docs/TESTING.md) · [Research](papers/PAPERS_INDEX.md)
+**Start here:** [Quickstart](#quickstart-cpu) · [Choose a workflow](#choose-a-workflow) ·
+[Measured results](#what-has-been-measured) · [Safety and scope](#safety-and-scientific-claims) ·
+[Testing](#develop-and-verify)
 
-## Run a small LLM
+**Guides:** [Self-editing](docs/SELF_EDITING.md) · [Research Lab](docs/RESEARCH_LAB.md) ·
+[Discovery experiments](docs/DISCOVERY_EXPERIMENTS.md) · [Research foundation](docs/RESEARCH_FOUNDATION.md) ·
+[Self-evolution campaigns](docs/SELF_EVOLUTION.md) · [Paper-gap audit](docs/PAPER_PARITY.md) ·
+[MCP](docs/MCP.md) · [Related systems](docs/RELATED_SELF_IMPROVEMENT_SYSTEMS.md)
 
-Python **3.10–3.12**, Git, a few GB of free RAM, and space for ML dependencies are recommended for the tested CPU setup. The installer creates a local virtual environment; it does not change system Python or download a model.
+## Quickstart (CPU)
+
+Requirements: Python **3.10–3.12**, Git, a few GB of free RAM, and disk space for the ML environment
+and local model. The installer creates a project-local `.venv`; it does not download a model.
 
 ```bash
-git clone --single-branch --branch arena/4dd3ddb6-ouroboros https://github.com/Mr-Nobody-Anonymous/ouroboros.git
+git clone --single-branch --branch main https://github.com/Mr-Nobody-Anonymous/ouroboros.git
 cd ouroboros
 python scripts/install.py --profile llm
 source .venv/bin/activate  # Windows: .venv\Scripts\activate
 
+# Create local configs and explicitly fetch the pinned smoke model.
 ouroboros init ouroboros-lab
-# Explicit download: pinned, hash-checked 98 MB pretrained GGUF from GitHub.
-# Converted locally to ~542 MB float32 safetensors; no upstream plugin code is run.
 ouroboros models fetch-smoke --directory ouroboros-lab/models/smollm2
+
+# Inspect the plan first, then run the bounded experiment.
 ouroboros self-edit --config ouroboros-lab/self_edit.json --check-only
 ouroboros self-edit --config ouroboros-lab/self_edit.json
 ```
 
-This uses **SmolLM2-135M-Instruct**, dequantized from a Q4_1 distribution—not the original full-precision checkpoint. The source commit, GGUF checksum, conversion and output hashes are recorded. Model weights/caches stay out of Git. Review the Apache-2.0 model license before reuse. See [installation, original Hub weights, and troubleshooting](docs/SELF_EDITING.md).
+The smoke model is **SmolLM2-135M-Instruct**, dequantized from a Q4_1 distribution—not the
+original full-precision checkpoint. The pinned 98 MB GGUF is converted locally to about 542 MB of
+float32 safetensors. Source commit, input checksum, conversion and output hashes are recorded;
+model files and caches stay out of Git. Review the model's Apache-2.0 terms before reuse. See the
+[model setup and troubleshooting guide](docs/SELF_EDITING.md).
 
-The current **0.5 development code lives on the linked branch / [PR #1](https://github.com/Mr-Nobody-Anonymous/ouroboros/pull/1)**, not the historical default branch or the existing v0.3 release. Install this source rather than an unrelated similarly named PyPI package.
+The **0.5 source is merged into `main`**; the existing [v0.3.0 pre-release](https://github.com/Mr-Nobody-Anonymous/ouroboros/releases/tag/v0.3.0)
+does not contain these newer features. This repository checkout is not a released 0.5 package.
 
-### What happens during a run?
+### What does `self-edit` do?
 
-1. Validate disjoint practice, validation and final-test files; load only local safetensors.
-2. Measure a real validation baseline.
-3. Let **the target model itself** select one of a few bounded MLP ablations.
-4. Check actual changed-entry/norm/patch-byte budgets and original/latest retention.
-5. Keep only strictly improved candidates in memory; reject and undo the rest.
-6. Evaluate the selected state on final-test data once, then **undo the accepted chain too**.
+1. Validates separate practice, validation and final-test files; loads local safetensors.
+2. Measures a real validation baseline.
+3. Lets the target model choose from a **finite menu** of small MLP ablations.
+4. Enforces changed-entry, norm, patch-byte and retention limits.
+5. Keeps only strictly improved candidates in memory; rejects and undoes the rest.
+6. Uses the final-test role once, then restores the accepted chain too.
 
-The source model files are never overwritten. Accepted patches, if any, are saved separately and must be explicitly replayed in order. `self_edit.json` contains menu probabilities, actual edit counts, predictions, decisions and full-state restoration fingerprints. Exit 0 means the experiment completed—not that the model improved.
+The source model files are never overwritten. Accepted patches, if any, are stored separately and
+must be explicitly replayed in order. The report records choices, measurements, decisions and
+restoration fingerprints. **Exit 0 means completed, not improved.**
 
-### Actually run here
+## Choose a workflow
 
-A real **134,515,008-parameter** pretrained model selected two edits, each changing **884 weights** in one MLP matrix. Both candidates were measured, rejected on a plateau, and restored. **No capability gain or accepted patch is claimed.** The four-example strict exact-match smoke test scored zero even for verbose factually correct answers, so it is not a useful general-capability benchmark. [Recorded results and caveats →](docs/SELF_EDITING.md#observed-pretrained-run)
+| If you want to… | Start with | What it does—and does not do |
+| --- | --- | --- |
+| Try a small model-authored weight edit | `ouroboros self-edit` | Finite menu, measured gates and rollback; not open-ended self-rewriting. |
+| Test structured numerical experiments | `ouroboros lab run` | Separates editor and target, provides typed read/edit actions and independent checks; does not execute generated Python. |
+| Study hypotheses and iterative feedback | `ouroboros lab experiment` | Logs proposals and measured practice feedback; valid JSON or a plausible explanation is not evidence of a useful edit. |
+| Train and compare bounded recipes | `ouroboros research run` | Uses separate researcher/executor/evaluator processes, fresh training workers and predeclared gates. |
+| Coordinate several fresh cycles | `ouroboros evolve plan|check|run` | Shares verified experience across a finite campaign while each cycle starts from the same pinned base. |
+| Inspect a model or run ordinary local SFT | `ouroboros weights` / `ouroboros run` | Bounded inspection/trials or a local training config; GPU QLoRA is not established here. |
+| Use it from an agent | `ouroboros-mcp` | Local stdio MCP, read-only by default; execution requires explicit allowlists. |
+| Try the lightweight demo | `ouroboros demo` | A NumPy color-label classifier—not an LLM or model-improvement result. |
 
-## The paper's missing tools, together in one lab
+The paths above are **separate experiments**, not one automatically integrated self-modifying agent.
+For background on how their claims differ, see the [related-systems map](docs/RELATED_SELF_IMPROVEMENT_SYSTEMS.md).
 
-The old finite-menu loop was **not** the self-rewriting paper's workflow. The [source-linked audit](docs/PAPER_PARITY.md) lists **24 self-rewriting comparisons plus the eight MIT/blog experiments**, marking implemented, partial, missing and unrun separately.
+## Research Lab
 
-The new `lab` path adds:
+The Lab is for controlled, model-authored experiments rather than a free-form shell. A frozen editor
+proposes typed actions against a separate target; the host owns evaluation, budgets, receipts and
+rollback.
 
-- **Frozen editor / edited target separation**, independent base-reset sessions and an operator-private damage fixture.
-- **19 research actions / 7 numerical operators:** hidden/MLP/attention/logprob reads, measured contrasts, writer ranking, atomic multi-tensor projections/clipping/entry/bias/low-rank edits, and saved alternatives. Dense flat edits support ranks 1–32; architecture/element limits still apply.
-- **Paired seeded sampling**, boxed-math grading, cut/repetition diagnostics, problem-clustered uncertainty, random/no-op/layer controls and strength sweeps.
-- **Sealed once-only reserved validation**, confirm/withdraw, a fixed evaluation plan and separate final testing.
-- **Full-model-bound exact reversible bundles**, explicit local dataset import, a plan-first external benchmark driver, JSON CLI and allowlisted MCP execution.
+Highlights:
+
+- **19 research actions / 7 numerical operators**, including bounded model reads, measured
+  contrasts, writer ranking, atomic multi-tensor edits, projections/clipping and saved alternatives.
+- Paired seeded evaluation, random/no-op/layer controls, strength sweeps and problem-clustered
+  uncertainty.
+- Once-only sealed reserved validation, confirm/withdraw, a fixed evaluation plan and separate
+  final testing.
+- Exact reversible bundles bound to the target state, explicit dataset import, JSON CLI and
+  allowlisted MCP execution.
+
+The older finite-menu weight-edit loop is **not** the self-rewriting paper's workflow. The
+[source-linked parity audit](docs/PAPER_PARITY.md) compares 24 paper claims and eight related
+experiments, marking each as implemented, partial, missing or unrun.
 
 ```bash
-python scripts/install.py --profile research
-# Reuse the project/model provisioned above; init also created this config:
+# The quickstart's `ouroboros init` also creates the Lab config.
 ouroboros lab tools
 ouroboros lab run --config ouroboros-lab/research_lab.json --check-only
 ouroboros lab diagnose --config ouroboros-lab/research_lab.json  # practice only
 ouroboros lab run --config ouroboros-lab/research_lab.json
 ```
 
-**Initial measurement:** the 135M editor made two real generations but produced **0 valid actions**. A separately labelled scripted run completed 16 actions/10 forward requests and changed **1,152 entries in two tensors**; reserved accuracy **0.0→0.0**, rejected/restored. A real official-SDK MCP child also ran the research workflow. [Historical evidence →](docs/RESEARCH_LAB.md)
+A real 135M editor attempt initially produced **zero valid actions**. In a separate follow-up,
+unconstrained decoding produced zero valid commands in four replies; schema-constrained decoding
+produced three read-only inventory calls, then stalled. Neither authored an edit or demonstrated a
+gain. Scripted action traces are protocol tests, not model capability evidence. See the
+[Lab results](docs/RESEARCH_LAB.md) and [editor experiments](docs/EDITOR_EXPERIMENTS.md).
 
-**Editor/experiment fixes:** optional JSON-schema token filtering (not scripted edit choices), compact reproducible prompts, metered repair feedback, corrected stop tokens, actual graded-output contrasts with full-input checks, practice-only `lab diagnose`, independent sampling and no-progress stops.
+### Closed-loop discovery
 
-**Measured follow-up:** with identical initial prompts, unconstrained decoding produced **0 valid commands in 4 replies**; schema decoding produced **3 valid inventory calls in 3 replies**, then stopped as `stalled`. **Neither authored an edit or demonstrated a gain.** Real CLI/MCP and explicitly host-driven contrast/refusal checks passed separately. [Results, evidence and reproduction →](docs/EDITOR_EXPERIMENTS.md)
-
-### Closed-loop discovery: test the mechanism before blaming the model
-
-The new **opt-in discovery profile** adds all eight requested tools together: `hypothesize`, `inspect_gradients`, `compare_checkpoints`, `evaluate_candidate`, `rollback`, `analyze_failure`, `record_experiment`, `stop_and_explain`. Every attempted edit has a prospective hypothesis and an exact numerical audit; valid edits get actual paired practice feedback before revision. Gradient assistance is explicit, not disguised as no-gradient paper parity.
+The opt-in discovery profile adds hypotheses, gradient inspection, checkpoint comparisons,
+evaluation, rollback, failure analysis, experiment logging and explicit stop/abstain actions.
+Every attempted edit is tied to a prospective hypothesis and a numerical audit. Gradient help is
+labeled as assistance; it is not presented as autonomous discovery.
 
 ```bash
-# A NEW scaffold, including the broader evaluation and its upstream license:
+# Build a fresh discovery scaffold and inspect available tools.
 ouroboros init ouroboros-discovery --discovery
-# Reuse the receipt-verified model from the quickstart above:
 ouroboros lab tools --discovery
+
+# Run the declared local study against the receipt-verified model.
 ouroboros lab experiment --model-dir ouroboros-lab/models/smollm2 \
-  --data-dir ouroboros-discovery/discovery --workdir outputs/discovery-135m-01 --profile 135m
+  --data-dir ouroboros-discovery/discovery \
+  --workdir outputs/discovery-135m-01 --profile 135m
 ```
 
-The fixed study has **240 examples / four categories**, including 60 independently authored GSM8K problems, **two seeds / eleven control-and-ablation arms**. No-edit, host-directed, matched-random and actual model-authored runs remain separate. Development seals before its first look, reserved independently confirms, final never reselects, and retention tests a fixed subsequent edit. A conservative **44-submission family correction**, strict accuracy gain and zero per-category forgetting stay in force. Lower loss or valid JSON cannot qualify as a useful autonomous edit.
+The fixed study has **240 examples across four categories**, including 60 independently authored
+GSM8K problems, two seeds and eleven control/ablation arms per seed. Development seals before its
+first look; reserved confirms independently; final never reselects; retention checks a fixed
+subsequent edit. A conservative 44-submission family correction, strict accuracy gain and
+zero-per-category forgetting rule apply.
 
-**Measured status:** the complete **360M Instruct study was run and reviewed at both seeds: 22 arms, 64 model-editor replies, zero model-authored numerical edits, zero accepted candidates**. Host gradient controls made real changes but harmed practice and rolled back; they are not autonomous successes. The **135M study was OOM-killed after seven completed arms**; a smaller HOST dose improved practice but failed development (**p=0.5**). Its interrupted arm has no verified resident-restoration result and was not silently restarted. No gate was weakened or final result used to rescue a candidate. [Reviewed results and evidence →](docs/DISCOVERY_RESULTS.md) · [Protocol/reproduction →](docs/DISCOVERY_EXPERIMENTS.md)
+**Measured status:** the 360M study completed 22 arms and 64 model-editor replies, with zero
+model-authored numerical edits and zero accepted candidates. Host gradient controls made real
+changes but harmed practice and rolled back. The 135M study was OOM-killed after seven completed
+arms; it was not silently resumed. See [reviewed results](docs/DISCOVERY_RESULTS.md) and the
+[protocol](docs/DISCOVERY_EXPERIMENTS.md).
 
-**Still missing:** a validated beneficial autonomous pretrained edit unless its actual gates pass; learned improvement of future self-improvement; extended-training retention; a persistent isolated arbitrary-Python kernel; vLLM/tensor-parallel serving; vision/game/Go/diffusion adapters; and actual 27B/paper/full-standard-benchmark reproduction. **Full paper parity and capability gains are not claimed.**
+## Research foundation
 
-### Research foundation: bounded experiments, not self-scored improvement
-
-`ouroboros research` is a separate single-machine loop where the proposer, executor and evaluator are genuinely different processes. A researcher — a host reference or a real local model under a JSON schema — emits **versioned typed proposals** (competing hypotheses with uncertainty, alternatives, missing information, a numeric prediction and a falsification condition). The controller freezes the plan, budget and gate set before inference; workers train real LoRA/full-SFT/distillation candidates in fresh processes; one recipe is sealed by worst-seed practice accuracy; and validation, reserved, final, robustness and retention are each measured by a **fresh evaluator worker** at a conservative `0.05/44` family correction with zero per-domain forgetting.
+`ouroboros research` separates the **researcher, executor and evaluator**. A host reference or local
+model emits versioned typed proposals; fixed workers train candidate LoRA, full-SFT or distillation
+recipes; the controller freezes the plan and gate set before inference; independent workers score
+validation, reserved, final, robustness and retention roles. Selection uses worst-seed practice
+performance. Model narratives are stored as unverified claims, not evidence.
 
 ```bash
-ouroboros research tools      # versioned commands, authority and non-capabilities
-ouroboros research deepseek   # what was adopted, refused or deferred from DeepSeek research
+ouroboros research tools
+ouroboros research deepseek
 ouroboros research init ouroboros-research --model-path /path/to/local/model
 ouroboros research run --config ouroboros-research/foundation.json --check-only
 ouroboros research run --config ouroboros-research/foundation.json
@@ -109,13 +174,68 @@ ouroboros research verify-run --report ouroboros-research/runs/<run>/research.js
 ouroboros research history --database ouroboros-research/experiments.sqlite3
 ```
 
-Baselines are never overwritten, hidden prompts are consumed before inference and cannot be reopened, every artifact is write-once and hash-bound, and an append-only SQLite chain is the authoritative record. Model narratives are stored as **unverified claims**. There is no mid-step resume: an interrupted run needs a new plan and fresh confirmation.
+The controller freezes model, code, data and budget bindings; hidden prompts are consumed before
+inference and cannot be reopened; reports are write-once; an append-only SQLite chain is the
+research ledger. Interrupted work is not resumed against spent holdouts. New `staged` configs can
+opt into a strict per-domain held-out-transfer floor; historical configs and results are not
+retroactively changed. See [the architecture and measured runs](docs/RESEARCH_FOUNDATION.md).
 
-**Measured status:** the complete gated loop has run on a **randomly initialised ~1M-parameter GPT-2 fixture** (plumbing, not capability) and, after fixing the worker contract bug, on a **real pretrained 134.5M SmolLM2-135M-Instruct** over an owned 380-prompt, 5-domain, 8-role dataset. That clean rerun is an honest negative for promotion: practice accuracy rose 0.000 → 0.300 at both seeds and pooled validation 0.000 → 0.267 with 16 wrong→right and 0 right→wrong, but the exact sign-flip p-value 0.00195 did not clear the predeclared family-corrected α = 0.05/44 = 0.00114, so the gate **rejected** the candidate and nothing was promoted. A later run with larger hidden roles did clear validation (0.000 → 0.192, p = 2e-5) and was then rejected at the reserved gate, where the pooled effect stayed significant (p = 0.00049) but the per-seed tests did not (0.0078 and 0.0020). The baseline sits at the floor, so this measures task/answer-format acquisition, not reasoning. The follow-up/retention path has been exercised separately and is labelled non-evidence. The predeclared selection-policy comparison has now been replayed on **20 real episodes**: primary and baseline policies tied in 20 of 20, so the honest verdict is `not_established`, with the reason diagnosed (both candidate families beat the baseline every time, so the binary posterior could not separate them). The independent-proposer path abstained — the 135M model exhausted its token budget and degenerated inside a schema slot — and no host fallback was substituted. No pretrained capability gain, autonomous model discovery or improved future experiment selection is claimed. [Architecture, gates and results](docs/RESEARCH_FOUNDATION.md) · [DeepSeek applicability](papers/DEEPSEEK_APPLICABILITY.md)
+## Bounded self-evolution campaigns
 
-## Use it from an agent: MCP
+`ouroboros evolve` coordinates a finite list of research-foundation configs. It is a bounded
+campaign manager, **not** an unrestricted self-improving agent. Generate each cycle's data
+separately; use distinct seeds, hidden prompts and output directories, but the same pinned target
+base and absolute SQLite database. If the proposer is a different model, describe the run as
+assisted—not same-model self-improvement.
 
-The optional official **Model Context Protocol** SDK provides a local **stdio** server. The installer above includes it. By default it exposes only dependency/config checks, bounded weight inspection, patch verification and report reading.
+```bash
+# Scaffold two separate staged datasets/configs; review their foundation.json files.
+ouroboros research data --directory studies/cycle-1 --model-path /models/my-open-model \
+  --profile staged --seed 8101
+ouroboros research data --directory studies/cycle-2 --model-path /models/my-open-model \
+  --profile staged --seed 8102
+
+# Freeze the configs/data and then run the finite campaign.
+ouroboros evolve plan \
+  --config studies/cycle-1/foundation.json \
+  --config studies/cycle-2/foundation.json \
+  --max-cycles 2 \
+  --directory outputs/evolution-study-001
+
+# Re-hash inputs without model loading, then consume the plan once.
+ouroboros evolve check --plan outputs/evolution-study-001/evolution_plan.json
+ouroboros evolve run --plan outputs/evolution-study-001/evolution_plan.json
+```
+
+`plan` and `check` do not load weights or run inference; `run` writes a start receipt and cannot be
+resumed or reused. A campaign is capped at eight cycles. Every cycle must have fresh hidden-role
+data, a distinct output directory, a shared SQLite database and the same pinned target model/config.
+
+```mermaid
+flowchart LR
+    base[(Pinned local base)] --> c1[Cycle 1: bounded training + independent gates]
+    base --> c2[Cycle 2: bounded training + independent gates]
+    c1 --> ledger[(Shared SQLite ledger)]
+    ledger -. verified history only .-> c2
+    c2 --> ledger
+    c1 --> report[Hash-bound campaign report]
+    c2 --> report
+```
+
+*Illustration only: each cycle starts from the same base; verified experience may inform a later
+proposal, but candidate weights are not chained forward.* The coordinator does not execute model-
+generated code, overwrite the baseline or demonstrate that future experiment selection improved.
+Its execution tests are synthetic; they do not show model capability. See the
+[full campaign guide](docs/SELF_EVOLUTION.md).
+
+## Use it from an agent (MCP)
+
+The optional official Model Context Protocol SDK provides a local **stdio** server. It is
+read-only by default: dependency/config checks, bounded weight inspection, patch verification and
+report reading. Running an experiment requires both `--allow-experiments` and an explicit config
+allowlist at server startup. Research approvals bind config, dataset and scripted-action bytes.
+There is no arbitrary shell, model-download, patch-apply or delete tool; a subprocess timeout is
+not an OS security sandbox.
 
 ```json
 {
@@ -128,55 +248,85 @@ The optional official **Model Context Protocol** SDK provides a local **stdio** 
 }
 ```
 
-Running experiments requires **both** `--allow-experiments` and an explicit `--config self_edit.json` or `--lab-config research_lab.json` allowlist at server startup. Research approval binds config, dataset and scripted-action bytes. There is no arbitrary shell, model download, patch-apply or delete tool. A subprocess timeout is not an OS security sandbox. [Tools, permissions and client setup →](docs/MCP.md)
+See [MCP tools, permissions and client setup](docs/MCP.md).
 
-## Start lighter, or go deeper
+## Lighter paths and local training
 
 ```bash
-# Lightweight NumPy classifier demo + MCP, without Torch or any model download:
+# Core demo + MCP, no Torch and no model download.
 python scripts/install.py --profile core
-# After activating the environment:
+source .venv/bin/activate
 ouroboros doctor
-ouroboros demo --generations 3  # a color-label classifier, NOT an LLM
+ouroboros demo --generations 3
 
-# Read-only inspection needs no Torch:
+# Read-only safetensors inspection.
 ouroboros weights inspect --file /path/to/model.safetensors --limit 20 --values 8
 
-# Optional real local LoRA SFT:
+# Optional local LoRA SFT; review the example config and use licensed local data/model files.
 python scripts/install.py --profile train
-# Edit this template to point at your own licensed local model/data:
 ouroboros run --config examples/local_sft.json --check-only
 ouroboros run --config examples/local_sft.json
 ```
 
-## Capability status
+See [training formats](docs/TRAINING.md), the [weight-edit contract](docs/WEIGHT_EDITING.md) and
+[integration boundaries](docs/INTEGRATIONS.md).
 
-| Surface | What is implemented |
-| --- | --- |
-| Same-model smoke | Constrained model-selected trials, strict measured gates, reversible accepted chains; still a finite menu |
-| Research Lab | Frozen editor, model-generated closed-language programs, multi-tensor tools/controls, sealed checks, independent sessions and final test; optional schema-constrained commands and graded practice diagnostics |
-| Discovery profile | Prospective hypotheses, actual iterative feedback, opt-in gradients, full attempted-edit ledger/replay, matched host/random controls, five-role broader data, final/retention probes; no guaranteed useful edit or learned meta-improvement |
-| Research foundation | Separate researcher/executor/evaluator, versioned typed proposals, immutable plans, real LoRA/full SFT/distillation, per-seed clustered gates, robustness and four-cell retention, write-once artifacts, append-only SQLite memory, bounded watchdogs; complete loop only proven on a random fixture |
-| Local SFT | Completion-masked Transformers/PEFT LoRA, replay anchors, original/latest retention and adapter rollback; GPU QLoRA untested |
-| Weight tools | Bounded inspection, one-matrix trials plus atomic research programs and exact target-/full-state-bound sparse bundles |
-| Agent access | JSON CLI, packaged `init`, dependency doctor, read-only-default stdio MCP, explicitly allowlisted execution |
-| Other research primitives | Task arithmetic/TIES/DARE/SLERP, copied decoder candidates, explicit EasyEdit/mergekit bridges and review-only source proposals |
-| Evidence | Measured predictions, fingerprints, failure reports, separate final test and CI; no invented benchmark gains |
+## What has been measured
 
-[Training/data formats](docs/TRAINING.md) · [Weight-edit contract](docs/WEIGHT_EDITING.md) · [Integration boundaries](docs/INTEGRATIONS.md) · [Security](SECURITY.md)
+These are scoped observations, not proof of general reasoning or autonomous self-improvement.
+Historical artifacts and hashes are linked in the research docs.
 
-## Research and real source checkouts
+| Experiment | Observation | Correct interpretation |
+| --- | --- | --- |
+| Pretrained self-edit, 134.5M SmolLM2 | Two edits, 884 weights each; both plateaued and were restored. | No accepted patch or capability gain. |
+| Real Lab editor | Initial run: zero valid actions. Schema-constrained follow-up: three read-only calls, then stalled. | No model-authored edit or demonstrated gain. |
+| Discovery, 360M | 22 arms, 64 editor replies, zero model-authored numerical edits, zero accepted candidates. | Host-assisted controls are not autonomous successes. |
+| Discovery, 135M | OOM-killed after seven completed arms. | Interrupted; no silent restart or complete result. |
+| Research foundation | Real pretrained candidate(s) failed the predeclared validation/reserved gates. | Narrow synthetic task/answer-format acquisition, not broad reasoning evidence. |
+| G5 model-authored attempt | Seeds 17 and 42 each had zero valid commands and zero edits; base restored. | Negative attempt, not G5 completion. |
+| G6 magnitude-v2 replay | 20 episodes; primary-minus-null mean +0.0500, median 0.0000, 8/0/12 better/worse/ties, exact one-sided p=0.00390625. | Frozen positive-median rule returns `not_established`; offline replay only. |
+| Evolution coordinator | Planning/checking and synthetic orchestration tests pass. | Integration plumbing, not a pretrained-model capability result. |
 
-The [research index](papers/PAPERS_INDEX.md) contains **52 references**, including 12 recent primary-source reviews and all **19 pinned DeepSeek papers/reports** actually read for the [applicability review](papers/DEEPSEEK_APPLICABILITY.md), each with a catalogue entry, BibTeX record and an explicit local status. Source-reported gains remain separate from local observations. The Astra/Qwen work is an **MIT CSAIL research blog**, not a Harvard paper or an Ouroboros reproduction.
+The G6 campaign was not rerun in this change set. See [G6/G3/G5 verification notes](docs/TESTING.md),
+[foundation results](docs/RESEARCH_FOUNDATION.md), [discovery results](docs/DISCOVERY_RESULTS.md),
+and the [G5 evidence receipt](docs/evidence/g5-model-authored-attempt.json).
 
-Seven pinned submodules and five preserved snapshots are [inventoried](external/README.md), analyzed in the [repository deep dive](analysis/REPOSITORY_DEEP_DIVE.md), and labeled by actual integration level. Cloning a reference does not automatically install or execute it.
+## Safety and scientific claims
+
+- **Local-first, explicit artifacts:** model fetching is opt-in; local models/data remain the
+  operator's responsibility, including license and provenance review.
+- **Baseline protection:** training and edits operate on candidate copies; source model files are
+  not silently overwritten. Reversible outputs must be explicitly replayed.
+- **Independent evaluation:** practice may guide a proposal, but reserved/final roles cannot be
+  reopened to rescue a rejected candidate. Frozen configs and hashes make input changes visible.
+- **No generated-source execution:** proposals use typed actions or fixed workers. This is not a
+  sandbox for arbitrary generated programs or a guarantee against OS-level risk.
+- **No improvement claim by default:** improved prompts, a successful fine-tune, lower loss, a
+  scripted fixture or a passing test is not by itself an autonomous-improvement result.
+
+For threat boundaries, see [SECURITY.md](SECURITY.md). For related approaches—DGM, OpenEvolve,
+DARWIN and Memento—see the [research comparison](docs/RELATED_SELF_IMPROVEMENT_SYSTEMS.md).
+
+## Research and source checkouts
+
+The [research index](papers/PAPERS_INDEX.md) contains 52 references, including the 19 pinned
+DeepSeek papers/reports reviewed in the [applicability audit](papers/DEEPSEEK_APPLICABILITY.md).
+Source-reported results remain distinct from local observations. The Astra/Qwen item is an MIT
+CSAIL research blog, not a Harvard paper or an Ouroboros reproduction.
+
+Seven pinned submodules and five preserved snapshots are inventoried in
+[external/README.md](external/README.md) and discussed in the
+[repository deep dive](analysis/REPOSITORY_DEEP_DIVE.md). Cloning a reference does not install or
+execute it. Core operation does not require those checkouts.
 
 ```bash
-ouroboros repos sync    # explicit source fetch, not upstream execution
+ouroboros repos sync    # explicit source fetch; does not execute upstream code
 ouroboros repos verify
 ```
 
-Core operation does not require those checkouts. The additional pretrained smoke source is pinned independently in [model provisioning code](ouroboros/model_files.py); only its model data/license are used. The optional command decoder was also actually cloned/read; its [separate package-source receipt](docs/evidence/structured-decoder-source.json) does not imply another vendored tree or upstream test run.
+The pretrained smoke source is pinned independently in [model provisioning code](ouroboros/model_files.py);
+only model data/license are used. The optional command decoder has a separate source receipt in
+[docs/evidence](docs/evidence/structured-decoder-source.json).
 
 ## Develop and verify
 
@@ -186,18 +336,32 @@ python -m pytest -q
 ruff check ouroboros tests scripts
 ruff format --check ouroboros tests scripts
 python scripts/check_docs.py
-# Explicit pretrained smoke; downloads only with --fetch:
-python scripts/run_pretrained_smoke.py --workdir outputs/pretrained-smoke --fetch
-# Reuses its verified model; actual and scripted research paths are labelled separately:
-python scripts/run_research_smoke.py --workdir outputs/research-smoke --model-dir outputs/pretrained-smoke/models/smollm2
+python -m pip check
 ```
 
-**Current local follow-up:** **476 tests passed with 0 skips** at this commit in the full Torch/PEFT environment (which now also has Math-Verify and LM Format Enforcer), **14** unittest compatibility checks OK, `-m 'not ml'` **361 passed / 115 deselected**, Ruff clean over **124** Python files, docs checker OK at **52 references**. Earlier figures keep their own labels: **463 passed** and **348 passed / 115 deselected** at `9dc6aa6`, the no-Torch catalogue pass (**34 foundation protocol tests**, 325-with-24-skips selection) at `a2fd858`, and the older **291 passed / 24 expected optional skips / 111 ML deselected** no-Torch counts that predate the research foundation. The original discovery runtime passed **all nine push jobs and six ordinary PR jobs**; a separate read-only review recovered the complete 360M evidence. Its negative scientific outcome is not a CI failure or a test-fixture gain. Earlier 412-test distribution and 390-test editor snapshots remain separately labelled, not silently updated. [CI](.github/workflows/ci.yml) separates Python 3.10/3.11/3.12 core, offline ML/math/structured generation, MCP protocol and actual pretrained execution. See [testing](docs/TESTING.md) for exact source/run bindings, current-head status and distribution limits—not an assumption that an earlier green run validates later edits.
+**Latest local verification (2026-11-19):** **498 passed, 0 skipped**, with five expected PEFT
+`Conv1D` warnings; the focused G6/G3/evolution/campaign checks passed **29 tests**. Ruff was clean,
+129 Python files were formatted, and the documentation checker reported 43 owned Markdown files
+and 52 research references. These are local results, not a claim about remote CI. See
+[testing notes](docs/TESTING.md) for historical run bindings, optional-dependency coverage and
+limits.
 
-## Storage, releases, and license
+For clearly labelled local model runs, see `scripts/run_pretrained_smoke.py` and
+`scripts/run_research_smoke.py`; use a fresh output directory and explicit `--fetch` when a download
+is intended. Do not treat fixture outputs as pretrained-model evidence.
 
-Models, checkpoints, environments and run outputs are ignored by default. [Storage/LFS guidance](docs/STORAGE_AND_RELEASES.md) covers approved artifacts and safe run-scoped pruning. **No missing historical 600 MB payload has been recovered**, and the artifact registry remains empty; LFS patterns do not create uploads.
+## Storage, releases and license
 
-The existing [v0.3.0 pre-release](https://github.com/Mr-Nobody-Anonymous/ouroboros/releases/tag/v0.3.0) contains core source/checksums, not these new features, models or upstream trees. Historical releases remain unchanged. [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) · [Agent guide](AGENTS.md)
+Models, checkpoints, virtual environments and run outputs are ignored by default. The
+[storage/LFS guide](docs/STORAGE_AND_RELEASES.md) describes approved artifacts and safe run-scoped
+pruning. Missing historical 600 MB payloads have **not** been recovered; the artifact registry
+remains empty, and LFS patterns do not create uploads.
 
-Original code: [MIT](LICENSE). [Third-party attribution](THIRD_PARTY_NOTICES.md); models/sources retain their licenses. The README emblem is AI-generated artwork. Ouroboros is experimental software, not a guarantee of safety, generalization, or indefinite self-improvement.
+The existing [v0.3.0 pre-release](https://github.com/Mr-Nobody-Anonymous/ouroboros/releases/tag/v0.3.0)
+contains core source/checksums, not these newer features, local models or upstream trees. Historical
+releases remain unchanged. [Changelog](CHANGELOG.md) · [Contributing](CONTRIBUTING.md) ·
+[Agent guide](AGENTS.md)
+
+Original code: [MIT](LICENSE). See [third-party notices](THIRD_PARTY_NOTICES.md); models and
+upstream sources retain their own licenses. The README emblem is AI-generated artwork. Ouroboros
+is experimental software, not a guarantee of safety, generalization or indefinite self-improvement.

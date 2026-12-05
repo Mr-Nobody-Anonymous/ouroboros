@@ -393,6 +393,10 @@ def write_dataset(
         "seed": 17,
         "followup_recipe": asdict(Recipe(steps=4, learning_rate=0.0001)),
     }
+    if profile == "staged":
+        # Prospective G3 transfer criterion: every held-out domain must improve strictly at each
+        # fixed seed/gate. It is written into each newly generated config before any model run.
+        config["held_out_transfer"] = {"schema_version": 1, "minimum_delta": 0.0}
     write_once(root / "foundation.json", config)
     (root / "README.md").write_text(
         "# Owned research dataset\n\n"
